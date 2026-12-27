@@ -59,6 +59,18 @@ test("le pagine informative collegate dal footer esistono e sono chiaramente boz
   assert.match(privacy, /\[email dedicata\]|\[indirizzo email dedicato\]/);
 });
 
+test("il profilo mostra solo i dati dell'account autenticato e offre l'uscita", () => {
+  assert.match(html, /id=["']profile["']/);
+  assert.match(html, /id=["']profileName["']/);
+  assert.match(html, /id=["']profileEmail["']/);
+  assert.match(html, /id=["']profileProvider["']/);
+  assert.match(html, /id=["']profileAuthButton["']/);
+  assert.match(html, /function updateProfilePanel\(user\)/);
+  assert.match(html, /name\.textContent = user\.displayName/);
+  assert.match(html, /email\.textContent = user\.email/);
+  assert.match(html, /action\.onclick = logout/);
+});
+
 test("la navigazione resta disponibile sui piccoli schermi", () => {
   assert.match(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*flex/i);
   assert.doesNotMatch(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*none/i);
