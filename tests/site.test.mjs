@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -111,4 +113,36 @@ test("la navigazione resta disponibile sui piccoli schermi", () => {
 test("i contenuti utente non vengono inseriti con innerHTML", () => {
   assert.doesNotMatch(html, /\.innerHTML\s*=/);
   assert.doesNotMatch(html, /\beval\s*\(/);
+});
+
+
+test("la build Cloudflare pubblica solo le pagine statiche previste", async () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const script = fileURLToPath(new URL("../scripts/build-static.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || "Build statico non riuscito");
+
+  const expected = ["index.html", "privacy.html", "community.html", "_headers"];
+  for (const file of expected) {
+    await readFile(new URL(`../dist/${file}`, import.meta.url), "utf8");
+  }
+
+  await assert.rejects(
+    readFile(new URL("../dist/firestore.rules", import.meta.url), "utf8"),
+  );
+  await assert.rejects(
+    readFile(new URL("../dist/DOMAIN_AND_DEPLOYMENT.md", import.meta.url), "utf8"),
+  );
+});
+
+test("la configurazione Cloudflare usa build e directory di output isolata", async () => {
+  const packageJson = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const headers = await readFile(new URL("../_headers", import.meta.url), "utf8");
+
+  assert.equal(packageJson.scripts.build, "node scripts/build-static.mjs");
+  assert.match(headers, /X-Content-Type-Options:\\s*nosniff/);
+  assert.match(headers, /Referrer-Policy:\\s*strict-origin-when-cross-origin/);
+  assert.match(headers, /X-Frame-Options:\\s*DENY/);
 });
