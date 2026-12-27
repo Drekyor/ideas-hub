@@ -136,9 +136,31 @@ exports.analyzeProblem = onCall(
     const userPrompt =
       "Pubblico indicato: " + audience + "\nProblema descritto:\n" + problem;
 
-    let response;
+    async function releaseUsageSlot() {
+      try {
+        await admin.firestore().runTransaction(async (transaction) => {
+          const usageDoc = await transaction.get(usageRef);
+          if (!usageDoc.exists) return;
+          const usage = usageDoc.data();
+          if (usage.day !== day || !usage.count) return;
+          transaction.set(
+            usageRef,
+            {
+              count: Math.max(0, usage.count - 1),
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            {merge: true}
+          );
+        });
+      } catch (error) {
+        logger.error("Could not release AI usage reservation.", {
+          message: error.message,
+        });
+      }
+    }
+
     try {
-      response = await fetch("https://api.anthropic.com/v1/messages", {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -154,50 +176,44 @@ exports.analyzeProblem = onCall(
         }),
         signal: AbortSignal.timeout(30000),
       });
-    } catch (error) {
-      logger.error("Anthropic request failed.", {message: error.message});
-      throw new HttpsError(
-        "unavailable",
-        "Il servizio AI non è momentaneamente raggiungibile."
-      );
-    }
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      logger.error("Anthropic API returned an error.", {
-        status: response.status,
-        response: errorText.slice(0, 500),
-      });
-      throw new HttpsError(
-        "unavailable",
-        "Il servizio AI ha restituito un errore. Riprova più tardi."
-      );
-    }
+      if (!response.ok) {
+        const errorText = await response.text();
+        logger.error("Anthropic API returned an error.", {
+          status: response.status,
+          response: errorText.slice(0, 500),
+        });
+        throw new HttpsError(
+          "unavailable",
+          "Il servizio AI ha restituito un errore. Riprova più tardi."
+        );
+      }
 
-    const payload = await response.json();
-    const textBlock = Array.isArray(payload.content)
-      ? payload.content.find((block) => block.type === "text")
-      : null;
+      const payload = await response.json();
+      const textBlock = Array.isArray(payload.content)
+        ? payload.content.find((block) => block.type === "text")
+        : null;
 
-    if (!textBlock?.text) {
-      throw new HttpsError(
-        "internal",
-        "Non è stato possibile leggere la risposta AI."
-      );
-    }
+      if (!textBlock?.text) {
+        throw new HttpsError(
+          "internal",
+          "Non è stato possibile leggere la risposta AI."
+        );
+      }
 
-    try {
       return {
         analysis: parseModelJson(textBlock.text),
         model: "claude-haiku-5-5",
       };
     } catch (error) {
-      logger.error("Could not parse AI JSON response.", {
-        message: error.message,
-      });
+      await releaseUsageSlot();
+
+      if (error instanceof HttpsError) throw error;
+
+      logger.error("AI analysis request failed.", {message: error.message});
       throw new HttpsError(
-        "internal",
-        "La risposta AI non è nel formato atteso. Riprova."
+        "unavailable",
+        "Non è stato possibile completare l'analisi. Riprova più tardi."
       );
     }
   }
