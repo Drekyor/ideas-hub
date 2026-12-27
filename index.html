@@ -1506,6 +1506,38 @@
         }
       }
 
+      async function editMyIdea(ideaId, currentTitle, currentDescription) {
+        if (!currentUser) {
+          showToast("Accedi per modificare una tua idea.");
+          return;
+        }
+
+        const nextTitle = (prompt("Modifica il titolo (3–50 caratteri):", currentTitle) || "").trim();
+        if (!nextTitle) return;
+        const nextDescription = (prompt("Modifica la descrizione (10–500 caratteri):", currentDescription) || "").trim();
+        if (!nextDescription) return;
+
+        if (nextTitle.length < 3 || nextTitle.length > 50 || !isValidText(nextTitle)) {
+          showToast("Il titolo non supera la validazione richiesta.");
+          return;
+        }
+        if (nextDescription.length < 10 || nextDescription.length > 500 || !isValidText(nextDescription)) {
+          showToast("La descrizione non supera la validazione richiesta.");
+          return;
+        }
+
+        try {
+          await db.collection("ideas").doc(ideaId).update({
+            title: nextTitle,
+            description: nextDescription,
+          });
+          showToast("Idea aggiornata.");
+        } catch (error) {
+          console.error("Errore modifica idea:", error);
+          showToast("Non è stato possibile modificare l'idea.");
+        }
+      }
+
       let myIdeasUnsubscribe = null;
 
       function watchMyIdeas(user) {
@@ -1551,6 +1583,8 @@
               description.textContent = idea.description || "";
               const category = document.createElement("small");
               category.textContent = "Categoria: " + (idea.category || "—");
+              const actions = document.createElement("div");
+              actions.className = "project-actions";
               const link = document.createElement("a");
               link.href = "#discover";
               link.textContent = "Cerca questa idea";
@@ -1561,7 +1595,15 @@
                   renderIdeas();
                 }
               });
-              card.append(heading, description, category, link);
+              const editButton = document.createElement("button");
+              editButton.type = "button";
+              editButton.className = "button-secondary";
+              editButton.textContent = "Modifica";
+              editButton.addEventListener("click", () =>
+                editMyIdea(ideaDoc.id, idea.title || "", idea.description || "")
+              );
+              actions.append(link, editButton);
+              card.append(heading, description, category, actions);
               list.appendChild(card);
             });
           }, (error) => {
