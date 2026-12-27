@@ -1144,15 +1144,31 @@
           const date = document.createElement("small");
           const created = project.createdAt?.toDate?.();
           date.textContent = created ? "Salvato il " + created.toLocaleDateString("it-IT") : "Data non disponibile";
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = "Visualizza analisi completa";
+          summary.style.cursor = "pointer";
+          const detailContent = document.createElement("div");
+          appendProjectDetail(detailContent, "Problema", project.analysis?.problem);
+          appendProjectDetail(detailContent, "Pubblico", project.analysis?.audience);
+          appendProjectDetail(detailContent, "MVP", project.analysis?.mvp);
+          appendProjectDetail(detailContent, "Prossimi passi", project.analysis?.nextSteps);
+          appendProjectDetail(detailContent, "Rischi da verificare", project.analysis?.risks);
+          details.append(summary, detailContent);
+
           const actions = document.createElement("div");
           actions.className = "project-actions";
+          const renameButton = document.createElement("button");
+          renameButton.type = "button";
+          renameButton.textContent = "Rinomina";
+          renameButton.addEventListener("click", () => renameProject(projectDoc.id, project.title));
           const deleteButton = document.createElement("button");
           deleteButton.type = "button";
           deleteButton.className = "danger";
           deleteButton.textContent = "Elimina";
           deleteButton.addEventListener("click", () => deleteProject(projectDoc.id));
-          actions.append(deleteButton);
-          card.append(title, problem, solution, date, actions);
+          actions.append(renameButton, deleteButton);
+          card.append(title, problem, solution, date, details, actions);
           container.appendChild(card);
         });
       }
@@ -1190,6 +1206,48 @@
           showToast("Non è stato possibile salvare il progetto.");
         } finally {
           button.disabled = false;
+        }
+      }
+
+      function appendProjectDetail(container, label, value) {
+        const heading = document.createElement("h4");
+        heading.textContent = label;
+        heading.style.margin = "12px 0 4px";
+        heading.style.color = "#9debd5";
+        heading.style.fontSize = "12px";
+        const content = document.createElement("div");
+        content.style.color = "var(--muted)";
+        content.style.fontSize = "12px";
+        if (Array.isArray(value)) {
+          const list = document.createElement("ul");
+          value.forEach((entry) => {
+            const item = document.createElement("li");
+            item.textContent = typeof entry === "string" ? entry : "";
+            list.appendChild(item);
+          });
+          content.appendChild(list);
+        } else {
+          content.textContent = typeof value === "string" ? value : "Da approfondire.";
+        }
+        container.append(heading, content);
+      }
+
+      async function renameProject(projectId, currentTitle) {
+        if (!currentUser) return;
+        const title = (prompt("Nuovo titolo (3–80 caratteri):", currentTitle || "") || "").trim();
+        if (title.length < 3 || title.length > 80) {
+          showToast("Il titolo deve contenere da 3 a 80 caratteri.");
+          return;
+        }
+        try {
+          await db.collection("users").doc(currentUser.uid).collection("projects").doc(projectId).update({
+            title,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+          showToast("Titolo aggiornato.");
+        } catch (error) {
+          console.error("Errore rinomina progetto:", error);
+          showToast("Non è stato possibile aggiornare il titolo.");
         }
       }
 
@@ -1278,10 +1336,15 @@
           .signInWithPopup(provider)
           .then((result) => {
             currentUser = result.user;
-            console.log("Login OK:", currentUser.uid);
+            updateAuthButton(currentUser);
+            watchUserProjects(currentUser);
+            showToast("Accesso effettuato.");
           })
           .catch((error) => {
             console.error("Login error:", error);
+            showToast(error.code === "auth/popup-closed-by-user"
+              ? "Accesso annullato."
+              : "Non è stato possibile accedere con Google.");
           });
       }
 
