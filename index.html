@@ -985,6 +985,13 @@
           showToast("AI Lab in attesa della configurazione App Check.");
           return;
         }
+        currentAiAnalysis = null;
+        currentAiProblem = "";
+        currentAiAudience = "";
+        const saveButton = document.getElementById("saveAiProjectButton");
+        saveButton.hidden = true;
+        saveButton.disabled = true;
+        document.getElementById("aiSaveStatus").textContent = "";
         button.disabled = true;
         button.textContent = "Analisi in corso…";
         output.replaceChildren();
