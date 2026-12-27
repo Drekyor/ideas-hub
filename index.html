@@ -1382,6 +1382,28 @@
         if (status) status.textContent = message;
       }
 
+      async function loadModerationTarget(report, element) {
+        try {
+          const ideaDoc = await db.collection("ideas").doc(report.ideaId).get();
+          if (!ideaDoc.exists) {
+            element.textContent = "Contenuto non più disponibile.";
+            return;
+          }
+          if (report.targetType === "comment") {
+            const commentDoc = await ideaDoc.ref.collection("comments").doc(report.targetId).get();
+            element.textContent = commentDoc.exists
+              ? "Commento: " + (commentDoc.data().text || "")
+              : "Commento non più disponibile.";
+            return;
+          }
+          const idea = ideaDoc.data();
+          element.textContent = "Idea: " + (idea.title || "") + " — " + (idea.description || "");
+        } catch (error) {
+          console.error("Errore caricamento contenuto segnalato:", error);
+          element.textContent = "Anteprima non disponibile.";
+        }
+      }
+
       function renderModerationQueue(snapshot) {
         const list = document.getElementById("moderationList");
         if (!list) return;
@@ -1410,6 +1432,9 @@
           target.textContent = "ID contenuto: " + report.targetId;
           const idea = document.createElement("p");
           idea.textContent = "ID idea: " + report.ideaId;
+          const contentPreview = document.createElement("p");
+          contentPreview.textContent = "Contenuto: caricamento…";
+          loadModerationTarget(report, contentPreview);
           const reporter = document.createElement("p");
           reporter.textContent = "Segnalato da: " + report.reporterUid;
           const actions = document.createElement("div");
@@ -1423,7 +1448,7 @@
           dismissed.textContent = "Archivia segnalazione";
           dismissed.addEventListener("click", () => updateReportStatus(reportDoc.id, "dismissed"));
           actions.append(reviewed, dismissed);
-          card.append(heading, reason, target, idea, reporter, actions);
+          card.append(heading, reason, target, idea, contentPreview, reporter, actions);
           list.append(card);
         });
       }
