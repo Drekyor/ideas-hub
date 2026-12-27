@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isModerator() {
+      return signedIn() && request.auth.token.moderator == true;
+    }
+
+    function reactionPath(ideaId) {
+      return /databases/$(database)/documents/ideas/$(ideaId)/reactions/$(request.auth.uid);
+    }
+
+    function validIdeaReactionUpdate(ideaId) {
+      let path = reactionPath(ideaId);
+      let previousType = exists(path) ? get(path).data.type : null;
+      let nextType = getAfter(path).data.type;
+      let oldLikes = resource.data.likes;
+      let oldDislikes = resource.data.dislikes;
+      let newLikes = request.resource.data.likes;
+      let newDislikes = request.resource.data.dislikes;
+
+      return signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes'])
+        && (
+          (previousType == null
+            && nextType == 'like'
+            && newLikes == oldLikes + 1
+            && newDislikes == oldDislikes)
+          ||
+          (previousType == 'dislike'
+            && nextType == 'like'
+            && newLikes == oldLikes + 1
+            && newDislikes == oldDislikes - 1)
+          ||
+          (previousType == null
+            && nextType == 'dislike'
+            && newLikes == oldLikes
+            && newDislikes == oldDislikes + 1)
+          ||
+          (previousType == 'like'
+            && nextType == 'dislike'
+            && newLikes == oldLikes - 1
+            && newDislikes == oldDislikes + 1)
+        );
+    }
+
+    function validReactionWrite(ideaId) {
+      let parent = /databases/$(database)/documents/ideas/$(ideaId);
+      let previousType = resource == null ? null : resource.data.type;
+      let nextType = request.resource.data.type;
+      let oldParent = get(parent).data;
+      let newParent = getAfter(parent).data;
+
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['type'])
+        && request.resource.data.keys().hasAll(['type'])
+        && nextType in ['like', 'dislike']
+        && (
+          (previousType == null
+            && nextType == 'like'
+            && newParent.likes == oldParent.likes + 1
+            && newParent.dislikes == oldParent.dislikes)
+          ||
+          (previousType == 'dislike'
+            && nextType == 'like'
+            && newParent.likes == oldParent.likes + 1
+            && newParent.dislikes == oldParent.dislikes - 1)
+          ||
+          (previousType == null
+            && nextType == 'dislike'
+            && newParent.likes == oldParent.likes
+            && newParent.dislikes == oldParent.dislikes + 1)
+          ||
+          (previousType == 'like'
+            && nextType == 'dislike'
+            && newParent.likes == oldParent.likes - 1
+            && newParent.dislikes == oldParent.dislikes + 1)
+        );
+    }
+
+    match /ideas/{ideaId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'title', 'description', 'category', 'votes',
+          'likes', 'dislikes', 'date', 'createdAt', 'authorUid'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'title', 'description', 'category', 'votes',
+          'likes', 'dislikes', 'date', 'createdAt', 'authorUid'
+        ])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 50
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.category in ['app', 'software', 'web']
+        && request.resource.data.votes == 0
+        && request.resource.data.likes == 0
+        && request.resource.data.dislikes == 0
+        && request.resource.data.date is string
+        && request.resource.data.date.size() <= 50
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if (signedIn()
+          && resource.data.authorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 3
+          && request.resource.data.title.size() <= 50
+          && request.resource.data.description is string
+          && request.resource.data.description.size() >= 10
+          && request.resource.data.description.size() <= 500)
+        || validIdeaReactionUpdate(ideaId);
+      allow delete: if false;
+
+      match /reactions/{userId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn()
+          && request.auth.uid == userId
+          && validReactionWrite(ideaId);
+        allow delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasAll([
+            'text', 'userId', 'userName', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text', 'userId', 'userName', 'createdAt'
+          ])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 2
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 40
+          && request.resource.data.createdAt == request.time;
+
+        allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+        allow update: if false;
+      }
+    }
+
+    // Progetti privati: ogni utente può gestire soltanto il proprio spazio.
+    match /users/{userId}/projects/{projectId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(['title', 'problem', 'audience', 'analysis', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'problem', 'audience', 'analysis', 'createdAt', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.problem is string
+        && request.resource.data.problem.size() >= 25
+        && request.resource.data.problem.size() <= 1000
+        && request.resource.data.audience in ['studenti', 'persone', 'professionisti', 'attivita', 'non-so']
+        && request.resource.data.analysis is map
+        && request.resource.data.analysis.keys().hasAll(['problem', 'audience', 'solution', 'mvp', 'nextSteps', 'risks'])
+        && request.resource.data.analysis.keys().hasOnly(['problem', 'audience', 'solution', 'mvp', 'nextSteps', 'risks'])
+        && request.resource.data.analysis.problem is string
+        && request.resource.data.analysis.audience is string
+        && request.resource.data.analysis.solution is string
+        && request.resource.data.analysis.mvp is list
+        && request.resource.data.analysis.nextSteps is list
+        && request.resource.data.analysis.risks is list
+        && request.resource.data.analysis.mvp.size() <= 5
+        && request.resource.data.analysis.nextSteps.size() <= 5
+        && request.resource.data.analysis.risks.size() <= 5
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Segnalazioni: un solo invio per utente e contenuto; lettura e moderazione restano lato server/console.
+    match /reports/{reportId} {
+      function validReportTarget() {
+        let data = request.resource.data;
+        let ideaPath = /databases/$(database)/documents/ideas/$(data.ideaId);
+        let commentPath = /databases/$(database)/documents/ideas/$(data.ideaId)/comments/$(data.targetId);
+        return (data.targetType == 'idea'
+            && data.targetId == data.ideaId
+            && exists(ideaPath))
+          || (data.targetType == 'comment' && exists(commentPath));
+      }
+
+      allow create: if signedIn()
+        && validReportTarget()
+        && request.resource.data.keys().hasAll([
+          'targetType', 'ideaId', 'targetId', 'reason',
+          'reporterUid', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'targetType', 'ideaId', 'targetId', 'reason',
+          'reporterUid', 'status', 'createdAt'
+        ])
+        && request.resource.data.targetType in ['idea', 'comment']
+        && request.resource.data.ideaId is string
+        && request.resource.data.ideaId.size() > 0
+        && request.resource.data.ideaId.size() <= 150
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 150
+        && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'misinformation', 'other']
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && reportId == request.auth.uid + '_' + request.resource.data.targetType
+          + '_' + request.resource.data.ideaId + '_' + request.resource.data.targetId;
+      allow read: if isModerator();
+      allow update: if isModerator()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedBy'
+        ])
+        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Contatori AI leggibili/scrivibili soltanto dal backend Admin SDK.
+    match /aiUsage/{userId} {
+      allow read, write: if false;
+    }
+
+    // Nessun accesso implicito alle altre collezioni.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
