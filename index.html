@@ -152,6 +152,13 @@
       .account-details strong { display: block; font-size: 17px; }
       .account-details p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
       .account-note { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+      #moderationSection[hidden] { display: none; }
+      .moderation-list { display: grid; gap: 12px; }
+      .moderation-item { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.025); }
+      .moderation-item h3 { margin: 0 0 8px; font-size: 15px; }
+      .moderation-item p { margin: 6px 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+      .moderation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .moderation-actions button { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,.04); color: var(--text); cursor: pointer; font-size: 12px; }
       .workspace { padding: 34px; border: 1px solid var(--line); border-radius: 26px; background: linear-gradient(145deg, rgba(22,31,53,.92), rgba(14,20,36,.94)); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
       .workspace-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
       .workspace-top h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -404,6 +411,20 @@
           </div>
         </section>
 
+        <section class="section" id="moderationSection" hidden>
+          <div class="workspace">
+            <div class="workspace-top">
+              <div>
+                <div class="section-kicker">Strumenti riservati</div>
+                <h2>Coda di moderazione</h2>
+                <p>Segnalazioni in attesa di revisione. Le decisioni restano responsabilità di una persona autorizzata.</p>
+              </div>
+            </div>
+            <p id="moderationStatus" class="account-note" role="status" aria-live="polite">Verifica delle autorizzazioni…</p>
+            <div id="moderationList" class="moderation-list"></div>
+          </div>
+        </section>
+
         <section class="section" id="publish">
           <div class="workspace">
             <div class="workspace-top">
@@ -517,6 +538,7 @@
       let currentAiAudience = "";
       let projectsUnsubscribe = null;
       const commentUnsubscribers = new Map();
+      let moderationUnsubscribe = null;
 
       function isValidText(text) {
         const clean = text.toLowerCase().trim();
@@ -1355,6 +1377,102 @@
           });
       }
 
+      function moderationMessage(message) {
+        const status = document.getElementById("moderationStatus");
+        if (status) status.textContent = message;
+      }
+
+      function renderModerationQueue(snapshot) {
+        const list = document.getElementById("moderationList");
+        if (!list) return;
+        list.replaceChildren();
+        if (snapshot.empty) {
+          moderationMessage("Non ci sono segnalazioni in attesa.");
+          return;
+        }
+        moderationMessage(snapshot.size + " segnalazioni in attesa di revisione.");
+        snapshot.forEach((reportDoc) => {
+          const report = reportDoc.data();
+          const card = document.createElement("article");
+          card.className = "moderation-item";
+          const heading = document.createElement("h3");
+          heading.textContent = report.targetType === "comment" ? "Segnalazione di un commento" : "Segnalazione di un’idea";
+          const reason = document.createElement("p");
+          const reasonLabels = {
+            spam: "Spam o pubblicità",
+            harassment: "Insulti o molestie",
+            inappropriate: "Contenuto inappropriato",
+            misinformation: "Informazioni potenzialmente fuorvianti",
+            other: "Altro",
+          };
+          reason.textContent = "Motivo: " + (reasonLabels[report.reason] || "Non specificato");
+          const target = document.createElement("p");
+          target.textContent = "ID contenuto: " + report.targetId;
+          const idea = document.createElement("p");
+          idea.textContent = "ID idea: " + report.ideaId;
+          const reporter = document.createElement("p");
+          reporter.textContent = "Segnalato da: " + report.reporterUid;
+          const actions = document.createElement("div");
+          actions.className = "moderation-actions";
+          const reviewed = document.createElement("button");
+          reviewed.type = "button";
+          reviewed.textContent = "Segna come esaminata";
+          reviewed.addEventListener("click", () => updateReportStatus(reportDoc.id, "reviewed"));
+          const dismissed = document.createElement("button");
+          dismissed.type = "button";
+          dismissed.textContent = "Archivia segnalazione";
+          dismissed.addEventListener("click", () => updateReportStatus(reportDoc.id, "dismissed"));
+          actions.append(reviewed, dismissed);
+          card.append(heading, reason, target, idea, reporter, actions);
+          list.append(card);
+        });
+      }
+
+      async function updateReportStatus(reportId, status) {
+        if (!currentUser || !["reviewed", "dismissed"].includes(status)) return;
+        try {
+          await db.collection("reports").doc(reportId).update({
+            status,
+            reviewedBy: currentUser.uid,
+            reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+          showToast(status === "reviewed" ? "Segnalazione segnata come esaminata." : "Segnalazione archiviata.");
+        } catch (error) {
+          console.error("Errore aggiornamento segnalazione:", error);
+          showToast("Non è stato possibile aggiornare la segnalazione.");
+        }
+      }
+
+      async function watchModerationQueue(user) {
+        if (moderationUnsubscribe) {
+          moderationUnsubscribe();
+          moderationUnsubscribe = null;
+        }
+        const section = document.getElementById("moderationSection");
+        const list = document.getElementById("moderationList");
+        if (section) section.hidden = true;
+        if (list) list.replaceChildren();
+        if (!user) return;
+        try {
+          const token = await user.getIdTokenResult(true);
+          if (!token.claims || token.claims.moderator !== true) return;
+          if (!currentUser || currentUser.uid !== user.uid) return;
+          if (section) section.hidden = false;
+          moderationMessage("Caricamento segnalazioni…");
+          moderationUnsubscribe = db.collection("reports")
+            .where("status", "==", "pending")
+            .orderBy("createdAt", "asc")
+            .limit(50)
+            .onSnapshot(renderModerationQueue, (error) => {
+              console.error("Errore caricamento coda moderazione:", error);
+              moderationMessage("Impossibile caricare le segnalazioni. Verifica autorizzazioni e indice Firestore.");
+            });
+        } catch (error) {
+          console.error("Verifica ruolo moderatore non riuscita:", error);
+          moderationMessage("Non è stato possibile verificare le autorizzazioni.");
+        }
+      }
+
       function updateAuthButton(user) {
         const button = document.getElementById("authButton");
         if (button) {
@@ -1417,6 +1535,7 @@
           currentUser = user;
           updateAuthButton(user);
           watchUserProjects(user);
+          watchModerationQueue(user);
           renderIdeas();
           console.log("Login:", user.uid);
 
@@ -1430,6 +1549,7 @@
           currentUser = null;
           updateAuthButton(null);
           watchUserProjects(null);
+          watchModerationQueue(null);
           renderIdeas();
         }
       });
