@@ -1,0 +1,215 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import { after, before, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from "@firebase/rules-unit-testing";
+
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const rules = await readFile(resolve(here, "../firestore.rules"), "utf8");
+
+let testEnv;
+
+const ideaData = (overrides = {}) => ({
+  title: "Un'app per studiare",
+  description: "Uno spazio per organizzare lo studio e condividere idee.",
+  category: "app",
+  votes: 0,
+  likes: 0,
+  dislikes: 0,
+  date: "27/12/2026, 12:00:00",
+  createdAt: serverTimestamp(),
+  ...overrides,
+});
+
+async function seedIdea(id = "idea-1", data = ideaData()) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "ideas", id), data);
+  });
+}
+
+async function seedComment(ideaId, commentId, userId = "alice") {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), "ideas", ideaId, "comments", commentId),
+      {
+        text: "Un contributo utile",
+        userId,
+        userName: "Utente",
+        createdAt: serverTimestamp(),
+      },
+    );
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: "demo-ideas-hub-rules",
+    firestore: {
+      host: "127.0.0.1",
+      port: 8080,
+      rules,
+    },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  await testEnv?.cleanup();
+});
+
+describe("lettura e pubblicazione idee", () => {
+  it("consente la lettura pubblica delle idee", async () => {
+    await seedIdea();
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(getDocs(collection(db, "ideas")));
+  });
+
+  it("nega la creazione di idee agli utenti non autenticati", async () => {
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(setDoc(doc(db, "ideas", "new-idea"), ideaData()));
+  });
+
+  it("consente a un utente autenticato di pubblicare un'idea valida", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertSucceeds(setDoc(doc(db, "ideas", "new-idea"), ideaData()));
+  });
+
+  it("rifiuta categorie non previste e campi aggiuntivi", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(
+      setDoc(doc(db, "ideas", "bad-category"), ideaData({ category: "other" })),
+    );
+    await assertFails(
+      setDoc(doc(db, "ideas", "extra-field"), ideaData({ ownerId: "alice" })),
+    );
+  });
+
+  it("nega modifiche arbitrarie ai contatori e la cancellazione delle idee", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const ref = doc(db, "ideas", "idea-1");
+    await assertFails(updateDoc(ref, { likes: 500 }));
+    await assertFails(deleteDoc(ref));
+  });
+});
+
+describe("commenti", () => {
+  it("consente la lettura pubblica e nega la creazione anonima", async () => {
+    await seedIdea();
+    const db = testEnv.unauthenticatedContext().firestore();
+    const comments = collection(db, "ideas", "idea-1", "comments");
+    await assertSucceeds(getDocs(comments));
+    await assertFails(
+      setDoc(doc(comments, "anonymous"), {
+        text: "Ciao",
+        userId: "anonymous",
+        userName: "Anonimo",
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it("consente commenti validi e impedisce di impersonare un altro utente", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const comments = collection(db, "ideas", "idea-1", "comments");
+    await assertSucceeds(
+      setDoc(doc(comments, "alice-comment"), {
+        text: "Un commento valido",
+        userId: "alice",
+        userName: "Alice",
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(comments, "fake-comment"), {
+        text: "Un commento valido",
+        userId: "bob",
+        userName: "Bob",
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it("consente di eliminare solo i propri commenti", async () => {
+    await seedIdea();
+    await seedComment("idea-1", "alice-comment", "alice");
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    const bobDb = testEnv.authenticatedContext("bob").firestore();
+
+    await assertFails(deleteDoc(doc(bobDb, "ideas", "idea-1", "comments", "alice-comment")));
+    await assertSucceeds(deleteDoc(doc(aliceDb, "ideas", "idea-1", "comments", "alice-comment")));
+  });
+});
+
+describe("reazioni e contatori", () => {
+  it("consente like e aggiornamento atomico del contatore", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const batch = writeBatch(db);
+    batch.set(doc(db, "ideas", "idea-1", "reactions", "alice"), { type: "like" });
+    batch.update(doc(db, "ideas", "idea-1"), { likes: 1 });
+    await assertSucceeds(batch.commit());
+  });
+
+  it("consente il cambio da like a dislike con contatori coerenti", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const first = writeBatch(db);
+    first.set(doc(db, "ideas", "idea-1", "reactions", "alice"), { type: "like" });
+    first.update(doc(db, "ideas", "idea-1"), { likes: 1 });
+    await assertSucceeds(first.commit());
+
+    const second = writeBatch(db);
+    second.set(doc(db, "ideas", "idea-1", "reactions", "alice"), { type: "dislike" });
+    second.update(doc(db, "ideas", "idea-1"), { likes: 0, dislikes: 1 });
+    await assertSucceeds(second.commit());
+  });
+
+  it("nega una reazione senza aggiornamento coerente del documento idea", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(
+      setDoc(doc(db, "ideas", "idea-1", "reactions", "alice"), { type: "like" }),
+    );
+  });
+
+  it("impedisce a un utente di leggere le reazioni private di un altro", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "ideas", "idea-1"), ideaData());
+      await setDoc(doc(context.firestore(), "ideas", "idea-1", "reactions", "alice"), { type: "like" });
+    });
+    const bobDb = testEnv.authenticatedContext("bob").firestore();
+    await assertFails(getDoc(doc(bobDb, "ideas", "idea-1", "reactions", "alice")));
+  });
+});
+
+describe("contatori AI", () => {
+  it("nega lettura e scrittura client su aiUsage anche per utenti autenticati", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const usage = doc(db, "aiUsage", "alice");
+    await assertFails(getDoc(usage));
+    await assertFails(setDoc(usage, { count: 1 }));
+  });
+});
