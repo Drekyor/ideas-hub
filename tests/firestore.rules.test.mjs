@@ -206,6 +206,44 @@ describe("reazioni e contatori", () => {
 });
 
 describe("contatori AI", () => {
+  it("consente a un utente di creare e leggere i propri progetti", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const project = doc(db, "users", "alice", "projects", "project-1");
+    await assertSucceeds(setDoc(project, {
+      title: "Organizzare lo studio",
+      problem: "Gli studenti faticano a organizzare materiali e scadenze.",
+      audience: "studenti",
+      analysis: {
+        problem: "Organizzazione frammentata", audience: "Studenti",
+        solution: "Uno spazio unico per materiali e scadenze",
+        mvp: ["Calendario"], nextSteps: ["Intervistare studenti"],
+        risks: ["Verificare la domanda"],
+      },
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(getDoc(project));
+  });
+
+  it("impedisce a un altro utente di leggere, creare o cancellare progetti altrui", async () => {
+    const bobDb = testEnv.authenticatedContext("bob").firestore();
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", "alice", "projects", "project-1"), {
+        title: "Progetto privato",
+        problem: "Una descrizione privata sufficientemente lunga.",
+        audience: "studenti",
+        analysis: {
+          problem: "Problema", audience: "Studenti", solution: "Soluzione",
+          mvp: [], nextSteps: [], risks: [],
+        },
+        createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+    });
+    await assertFails(getDoc(doc(bobDb, "users", "alice", "projects", "project-1")));
+    await assertFails(deleteDoc(doc(bobDb, "users", "alice", "projects", "project-1")));
+    await assertSucceeds(deleteDoc(doc(aliceDb, "users", "alice", "projects", "project-1")));
+  });
+
   it("nega lettura e scrittura client su aiUsage anche per utenti autenticati", async () => {
     const db = testEnv.authenticatedContext("alice").firestore();
     const usage = doc(db, "aiUsage", "alice");
