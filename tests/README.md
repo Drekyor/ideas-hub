@@ -1,10 +1,10 @@
 # Test locali delle regole Firestore
 
-Questa cartella contiene test automatici per `firestore.rules`. I test usano esclusivamente il progetto demo `demo-ideas-hub-rules` e l'emulatore locale: non si collegano al database di produzione e non richiedono chiavi API.
+Questa cartella contiene test automatici per `firestore.rules`. I test usano esclusivamente il progetto demo `demo-ideas-hub-rules` e l'emulatore locale: non si collegano al database di produzione e non richiedono chiavi API. Le dipendenze di test richiedono Node.js 24.12 o superiore; il runtime delle Cloud Functions resta separatamente su Node.js 22.
 
 ## Prerequisiti
 
-- Node.js 22 o superiore.
+- Node.js 24.12 o superiore (la suite usa `@firebase/rules-unit-testing` 6).
 - Firebase CLI installata.
 - Java JDK 25 o superiore per la versione corrente dell'emulatore Firestore.
 - Connessione internet solo per scaricare dipendenze e componenti dell'emulatore la prima volta.
