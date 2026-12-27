@@ -105,6 +105,25 @@
       .step-number { color: var(--accent-2); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
       .step-card h3 { margin: 15px 0 6px; font-size: 17px; letter-spacing: -.025em; }
       .step-card p { margin: 0; color: var(--muted); font-size: 13px; }
+      .ai-lab {
+        position: relative; overflow: hidden; padding: 30px; border: 1px solid rgba(105,224,193,.2);
+        border-radius: 24px; background: radial-gradient(ellipse at 100% 0%, rgba(105,224,193,.10), transparent 28rem), linear-gradient(145deg, rgba(22,31,53,.92), rgba(14,20,36,.96));
+      }
+      .ai-lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr); gap: 24px; align-items: start; }
+      .ai-lab h2 { margin: 7px 0 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.045em; }
+      .ai-lab-intro { max-width: 620px; margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+      .ai-lab-form { display: grid; gap: 12px; }
+      .ai-lab-form label { color: #c5cde0; font-size: 12px; font-weight: 650; }
+      .ai-lab-form textarea { min-height: 150px; }
+      .ai-lab-form button { min-height: 46px; border: 0; border-radius: 12px; background: linear-gradient(110deg, #a99aff, #70e3c5); color: #0b1020; font-weight: 800; cursor: pointer; }
+      .ai-lab-note { margin: 12px 0 0; color: #8793ad; font-size: 11px; }
+      .ai-output { min-height: 250px; padding: 20px; border: 1px solid var(--line); border-radius: 17px; background: rgba(5,10,22,.48); }
+      .ai-output-empty { display: grid; min-height: 210px; place-content: center; text-align: center; color: #8793ad; font-size: 13px; }
+      .ai-output h3 { margin: 0 0 8px; font-size: 17px; }
+      .ai-output h4 { margin: 18px 0 6px; color: #9debd5; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+      .ai-output p, .ai-output li { color: var(--muted); font-size: 13px; }
+      .ai-output ul, .ai-output ol { padding-left: 19px; margin: 7px 0; }
+      .ai-output .ai-tag { display: inline-flex; padding: 4px 9px; border: 1px solid rgba(105,224,193,.2); border-radius: 999px; color: #9debd5; font-size: 10px; }
       .workspace { padding: 34px; border: 1px solid var(--line); border-radius: 26px; background: linear-gradient(145deg, rgba(22,31,53,.92), rgba(14,20,36,.94)); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
       .workspace-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
       .workspace-top h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -177,6 +196,8 @@
         .section { padding: 54px 0; }
         .section-heading { align-items: start; flex-direction: column; }
         .workspace { padding: 22px; }
+        .ai-lab { padding: 22px; }
+        .ai-lab-grid { grid-template-columns: 1fr; }
         #ideasList { grid-template-columns: 1fr; }
       }
       @media (max-width: 520px) {
@@ -212,6 +233,7 @@
         <div class="topbar-right">
           <nav class="nav-links" aria-label="Navigazione principale">
             <a href="#how-it-works">Come funziona</a>
+            <a href="#ai-lab">AI Lab</a>
             <a href="#publish">Condividi un’idea</a>
             <a href="#discover">Esplora</a>
           </nav>
@@ -267,6 +289,39 @@
               <h3>Immagina il prossimo passo</h3>
               <p>Trasforma una proposta interessante in un progetto concreto, un passo alla volta.</p>
             </article>
+          </div>
+        </section>
+
+        <section class="section" id="ai-lab">
+          <div class="ai-lab">
+            <div class="ai-lab-grid">
+              <div>
+                <div class="section-kicker">Ideas Hub · AI Lab</div>
+                <h2>Da un problema a un primo progetto.</h2>
+                <p class="ai-lab-intro">Descrivi un'esigenza concreta. L'AI Lab ti aiuta a organizzarla in un problema chiaro, una possibile soluzione e i primi passi per verificarla.</p>
+                <div class="ai-lab-form">
+                  <label for="aiProblem">Quale problema o esigenza vorresti risolvere?</label>
+                  <textarea id="aiProblem" maxlength="1000" placeholder="Esempio: gli studenti fanno fatica a organizzare appunti, scadenze e materiali di diversi corsi in un unico posto..."></textarea>
+                  <label for="aiAudience">Chi potrebbe avere questo problema?</label>
+                  <select id="aiAudience">
+                    <option value="studenti">Studenti e persone in formazione</option>
+                    <option value="persone">Persone comuni</option>
+                    <option value="professionisti">Professionisti e lavoratori</option>
+                    <option value="attivita">Piccole attività e organizzazioni</option>
+                    <option value="non-so">Non lo so ancora</option>
+                  </select>
+                  <button type="button" id="aiAnalyzeButton">✨ Crea una prima analisi</button>
+                </div>
+                <p class="ai-lab-note">Anteprima gratuita eseguita nel browser: non invia il testo a un servizio AI esterno e non salva la descrizione.</p>
+              </div>
+              <div class="ai-output" id="aiOutput" aria-live="polite">
+                <div class="ai-output-empty">
+                  <div style="font-size:30px;margin-bottom:10px">✳</div>
+                  <strong>Il tuo spazio di progettazione</strong>
+                  <span>La prima analisi apparirà qui.</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -790,6 +845,88 @@
 
         commentUnsubscribers.set(id, unsubscribe);
       }
+
+      function createAiLabAnalysis() {
+        const input = document.getElementById("aiProblem");
+        const audience = document.getElementById("aiAudience");
+        const output = document.getElementById("aiOutput");
+        const button = document.getElementById("aiAnalyzeButton");
+        const raw = input.value.trim();
+
+        if (raw.length < 25) {
+          showToast("Descrivi il problema con almeno 25 caratteri.");
+          input.focus();
+          return;
+        }
+
+        const text = raw.toLocaleLowerCase();
+        const audienceLabels = {
+          studenti: "studenti e persone in formazione",
+          persone: "persone comuni",
+          professionisti: "professionisti e lavoratori",
+          attivita: "piccole attività e organizzazioni",
+          "non-so": "un pubblico da identificare",
+        };
+        const topics = [
+          { words: ["studio", "studente", "università", "universita", "scuola", "esame", "lezione", "appunti"], label: "formazione e studio", solution: "Uno spazio digitale per organizzare materiali, attività e progressi in un unico flusso." },
+          { words: ["tempo", "organizzare", "scadenza", "attività", "attivita", "agenda", "promemoria", "lavoro"], label: "organizzazione e produttività", solution: "Un assistente organizzativo che riunisce attività, priorità e promemoria, con una panoramica semplice." },
+          { words: ["negozio", "cliente", "vendita", "prenotazione", "attività commerciale", "attivita commerciale"], label: "servizi e piccole attività", solution: "Un piccolo portale per gestire richieste, informazioni e contatti dei clienti in modo più ordinato." },
+          { words: ["comunità", "comunita", "persone", "condividere", "gruppo", "quartiere"], label: "comunità e collaborazione", solution: "Una piattaforma partecipativa per raccogliere richieste, condividere risorse e coordinare iniziative." },
+          { words: ["informazione", "cercare", "trovare", "documenti", "dati", "conoscenza"], label: "ricerca e accesso alle informazioni", solution: "Un punto unico di ricerca e consultazione che organizza le informazioni e rende più semplice trovarle." },
+        ];
+        const matched = topics.find((topic) => topic.words.some((word) => text.includes(word)));
+        const theme = matched || {
+          label: "problema da esplorare",
+          solution: "Un servizio digitale semplice che aiuti il pubblico interessato a descrivere il bisogno, trovare risorse utili e seguire i progressi verso una soluzione.",
+        };
+        const audienceText = audienceLabels[audience.value] || "un pubblico da identificare";
+
+        output.replaceChildren();
+        const tag = document.createElement("span");
+        tag.className = "ai-tag";
+        tag.textContent = "ANTEPRIMA DI ANALISI · LOCALE";
+        const title = document.createElement("h3");
+        title.textContent = "La tua prima scheda di progetto";
+        const summaryTitle = document.createElement("h4");
+        summaryTitle.textContent = "1. Problema da chiarire";
+        const summary = document.createElement("p");
+        summary.textContent = "Hai descritto un'esigenza nell'area " + theme.label + ". Il pubblico iniziale da considerare è: " + audienceText + ".";
+        const solutionTitle = document.createElement("h4");
+        solutionTitle.textContent = "2. Possibile direzione";
+        const solution = document.createElement("p");
+        solution.textContent = theme.solution;
+        const mvpTitle = document.createElement("h4");
+        mvpTitle.textContent = "3. Primo MVP da verificare";
+        const list = document.createElement("ul");
+        [
+          "Una pagina semplice per spiegare il problema e raccogliere richieste.",
+          "Una funzione centrale che risolva il bisogno principale, senza aggiungere funzioni secondarie.",
+          "Un modo per raccogliere feedback e capire se la soluzione è davvero utile.",
+        ].forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          list.appendChild(li);
+        });
+        const nextTitle = document.createElement("h4");
+        nextTitle.textContent = "4. Prossimi passi";
+        const next = document.createElement("ol");
+        [
+          "Parlare con alcune persone del pubblico individuato e verificare che il problema sia reale e frequente.",
+          "Confrontare le soluzioni che usano già e capire cosa manca.",
+          "Disegnare una versione minima e provarla con poche persone prima di svilupparla.",
+        ].forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          next.appendChild(li);
+        });
+        const disclaimer = document.createElement("p");
+        disclaimer.style.marginTop = "18px";
+        disclaimer.style.fontSize = "11px";
+        disclaimer.textContent = "Nota: questa è una bozza basata su regole locali e parole chiave, non una risposta generata da un modello AI. La fattibilità e la domanda reale devono essere verificate.";
+        output.append(tag, title, summaryTitle, summary, solutionTitle, solution, mvpTitle, list, nextTitle, next, disclaimer);
+      }
+
+      document.getElementById("aiAnalyzeButton")?.addEventListener("click", createAiLabAnalysis);
 
       function analyzeIdea(id, text) {
         const t = text.toLowerCase();
