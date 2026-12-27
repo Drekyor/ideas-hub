@@ -407,6 +407,13 @@
               </div>
               <button type="button" class="button-secondary" id="profileAuthButton">Accedi con Google</button>
             </div>
+            <div class="account-contributions">
+              <h3>Le mie idee</h3>
+              <p class="account-note">Qui trovi le idee pubblicate con questo account dopo l'attivazione di questa funzione. Le idee precedenti, prive del riferimento al proprietario, non possono essere attribuite automaticamente.</p>
+              <div id="myIdeasList" class="project-list" aria-live="polite">
+                <div class="empty-state">Accedi per consultare le tue idee.</div>
+              </div>
+            </div>
             <p class="account-note">Le informazioni mostrate provengono dal provider di accesso e sono visibili soltanto in questa sessione del tuo account. Per modificare nome o email, usa le impostazioni del tuo account Google.</p>
           </div>
         </section>
@@ -757,6 +764,7 @@
         lastPostTime = now;
 
         db.collection("ideas").add({
+          authorUid: currentUser.uid,
           title: title.trim(),
           description: description.trim(),
           category: category,
@@ -1498,6 +1506,74 @@
         }
       }
 
+      let myIdeasUnsubscribe = null;
+
+      function watchMyIdeas(user) {
+        if (myIdeasUnsubscribe) {
+          myIdeasUnsubscribe();
+          myIdeasUnsubscribe = null;
+        }
+        const list = document.getElementById("myIdeasList");
+        if (!list) return;
+        list.replaceChildren();
+        if (!user) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Accedi per consultare le tue idee.";
+          list.appendChild(empty);
+          return;
+        }
+
+        const loading = document.createElement("div");
+        loading.className = "empty-state";
+        loading.textContent = "Caricamento delle tue idee…";
+        list.appendChild(loading);
+
+        myIdeasUnsubscribe = db.collection("ideas")
+          .where("authorUid", "==", user.uid)
+          .onSnapshot((snapshot) => {
+            list.replaceChildren();
+            if (snapshot.empty) {
+              const empty = document.createElement("div");
+              empty.className = "empty-state";
+              empty.textContent = "Non hai ancora pubblicato idee con questo account.";
+              list.appendChild(empty);
+              return;
+            }
+
+            snapshot.forEach((ideaDoc) => {
+              const idea = ideaDoc.data();
+              const card = document.createElement("article");
+              card.className = "project-card";
+              const heading = document.createElement("h3");
+              heading.textContent = idea.title || "Idea senza titolo";
+              const description = document.createElement("p");
+              description.textContent = idea.description || "";
+              const category = document.createElement("small");
+              category.textContent = "Categoria: " + (idea.category || "—");
+              const link = document.createElement("a");
+              link.href = "#discover";
+              link.textContent = "Cerca questa idea";
+              link.addEventListener("click", () => {
+                const search = document.getElementById("ideaSearch");
+                if (search) {
+                  search.value = idea.title || "";
+                  renderIdeas();
+                }
+              });
+              card.append(heading, description, category, link);
+              list.appendChild(card);
+            });
+          }, (error) => {
+            console.error("Errore caricamento idee personali:", error);
+            list.replaceChildren();
+            const message = document.createElement("div");
+            message.className = "empty-state";
+            message.textContent = "Non è stato possibile caricare le tue idee.";
+            list.appendChild(message);
+          });
+      }
+
       function updateAuthButton(user) {
         const button = document.getElementById("authButton");
         if (button) {
@@ -1560,6 +1636,7 @@
           currentUser = user;
           updateAuthButton(user);
           watchUserProjects(user);
+          watchMyIdeas(user);
           watchModerationQueue(user);
           renderIdeas();
           console.log("Login:", user.uid);
@@ -1574,6 +1651,7 @@
           currentUser = null;
           updateAuthButton(null);
           watchUserProjects(null);
+          watchMyIdeas(null);
           watchModerationQueue(null);
           renderIdeas();
         }
@@ -1589,6 +1667,7 @@
             currentUser = result.user;
             updateAuthButton(currentUser);
             watchUserProjects(currentUser);
+            watchMyIdeas(currentUser);
             showToast("Accesso effettuato.");
           })
           .catch((error) => {
