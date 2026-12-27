@@ -408,6 +408,12 @@
               <button type="button" class="button-secondary" id="profileAuthButton">Accedi con Google</button>
             </div>
             <div class="account-contributions">
+              <h3>I tuoi dati</h3>
+              <p class="account-note">Puoi scaricare una copia in formato JSON delle idee pubblicate con questo account e dei progetti salvati nell’AI Lab. Il file viene preparato nel browser e non viene inviato a un altro servizio.</p>
+              <button type="button" class="button-secondary" id="exportDataButton" onclick="exportMyData()">Esporta i miei dati</button>
+              <p id="exportDataStatus" class="account-note" role="status" aria-live="polite"></p>
+            </div>
+            <div class="account-contributions">
               <h3>Le mie idee</h3>
               <p class="account-note">Qui trovi le idee pubblicate con questo account dopo l'attivazione di questa funzione. Le idee precedenti, prive del riferimento al proprietario, non possono essere attribuite automaticamente.</p>
               <div id="myIdeasList" class="project-list" aria-live="polite">
@@ -1649,6 +1655,85 @@
         provider.textContent = "Accesso tramite " + providerNames;
         action.textContent = "Esci dall’account";
         action.onclick = logout;
+      }
+
+      function serializeFirestoreValue(value) {
+        if (value && typeof value.toDate === "function") {
+          return value.toDate().toISOString();
+        }
+        if (Array.isArray(value)) return value.map(serializeFirestoreValue);
+        if (value && typeof value === "object") {
+          return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [key, serializeFirestoreValue(item)])
+          );
+        }
+        return value;
+      }
+
+      async function exportMyData() {
+        if (!currentUser) {
+          showToast("Accedi per esportare i tuoi dati.");
+          login();
+          return;
+        }
+
+        const userAtStart = currentUser;
+        const button = document.getElementById("exportDataButton");
+        const status = document.getElementById("exportDataStatus");
+        if (button) button.disabled = true;
+        if (status) status.textContent = "Preparazione del file…";
+
+        try {
+          const [ideasSnapshot, projectsSnapshot] = await Promise.all([
+            db.collection("ideas").where("authorUid", "==", userAtStart.uid).get(),
+            db.collection("users").doc(userAtStart.uid).collection("projects").get()
+          ]);
+
+          if (!currentUser || currentUser.uid !== userAtStart.uid) {
+            throw new Error("La sessione è cambiata durante l'esportazione.");
+          }
+
+          const exportPayload = {
+            format: "ideas-hub-export",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            account: {
+              displayName: userAtStart.displayName || null,
+              email: userAtStart.email || null
+            },
+            scope: ["idee pubblicate da questo account", "progetti salvati nell'AI Lab"],
+            ideas: ideasSnapshot.docs.map((doc) => ({
+              id: doc.id,
+              ...serializeFirestoreValue(doc.data())
+            })),
+            projects: projectsSnapshot.docs.map((doc) => ({
+              id: doc.id,
+              ...serializeFirestoreValue(doc.data())
+            }))
+          };
+
+          const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+            type: "application/json;charset=utf-8"
+          });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          const date = new Date().toISOString().slice(0, 10);
+          link.href = url;
+          link.download = "ideas-hub-dati-" + date + ".json";
+          link.hidden = true;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          if (status) status.textContent = "Esportazione completata. Conserva il file in un luogo sicuro.";
+          showToast("File dei dati preparato.");
+        } catch (error) {
+          console.error("Errore esportazione dati:", error);
+          if (status) status.textContent = "Esportazione non riuscita. Riprova dopo aver verificato la connessione.";
+          showToast("Non è stato possibile esportare i dati.");
+        } finally {
+          if (button) button.disabled = false;
+        }
       }
 
       function logout() {
