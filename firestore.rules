@@ -88,12 +88,13 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasAll([
           'title', 'description', 'category', 'votes',
-          'likes', 'dislikes', 'date', 'createdAt'
+          'likes', 'dislikes', 'date', 'createdAt', 'authorUid'
         ])
         && request.resource.data.keys().hasOnly([
           'title', 'description', 'category', 'votes',
-          'likes', 'dislikes', 'date', 'createdAt'
+          'likes', 'dislikes', 'date', 'createdAt', 'authorUid'
         ])
+        && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 3
         && request.resource.data.title.size() <= 50
