@@ -1,0 +1,48 @@
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+test("gli script JavaScript incorporati hanno sintassi valida", () => {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
+
+  assert.ok(scripts.length > 0, "Nessuno script incorporato trovato");
+  scripts.forEach((match, index) => {
+    assert.doesNotThrow(
+      () => new vm.Script(match[2], { filename: `index.html:inline-script-${index + 1}` }),
+      `Errore di sintassi nello script incorporato ${index + 1}`,
+    );
+  });
+});
+
+test("gli ID HTML sono univoci e i collegamenti interni hanno una destinazione", () => {
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  assert.deepEqual([...new Set(duplicates)], [], "Sono presenti ID duplicati");
+
+  const anchors = [...html.matchAll(/href=["']#([^"']+)["']/g)].map((match) => match[1]);
+  const missing = anchors.filter((id) => !ids.includes(id));
+  assert.deepEqual(missing, [], "Sono presenti collegamenti interni senza destinazione");
+});
+
+test("i controlli di input hanno un'etichetta accessibile", () => {
+  const labels = [...html.matchAll(/<label\b[^>]*\bfor=["']([^"']+)["']/gi)]
+    .map((match) => match[1]);
+  const controls = [...html.matchAll(/<(input|select|textarea)\b[^>]*>/gi)]
+    .map((match) => match[0]);
+  const missing = controls.filter((tag) => {
+    const id = tag.match(/\bid=["']([^"']+)["']/i)?.[1];
+    if (!id) return !/\baria-label=["'][^"']+["']/i.test(tag);
+    return !labels.includes(id) && !/\baria-label=["'][^"']+["']/i.test(tag);
+  });
+  assert.deepEqual(missing, [], "Uno o più controlli non hanno un'etichetta accessibile");
+});
+
+test("la pagina include metadati essenziali e un link per saltare al contenuto", () => {
+  assert.match(html, /<meta\s+name=["']description["']/i);
+  assert.match(html, /class=["']skip-link["']/i);
+  assert.match(html, /:focus-visible/);
+});
