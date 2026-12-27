@@ -1,0 +1,152 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function reactionPath(ideaId) {
+      return /databases/$(database)/documents/ideas/$(ideaId)/reactions/$(request.auth.uid);
+    }
+
+    function validIdeaReactionUpdate(ideaId) {
+      let path = reactionPath(ideaId);
+      let previousType = exists(path) ? get(path).data.type : null;
+      let nextType = getAfter(path).data.type;
+      let oldLikes = resource.data.likes;
+      let oldDislikes = resource.data.dislikes;
+      let newLikes = request.resource.data.likes;
+      let newDislikes = request.resource.data.dislikes;
+
+      return signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes'])
+        && (
+          (previousType == null
+            && nextType == 'like'
+            && newLikes == oldLikes + 1
+            && newDislikes == oldDislikes)
+          ||
+          (previousType == 'dislike'
+            && nextType == 'like'
+            && newLikes == oldLikes + 1
+            && newDislikes == oldDislikes - 1)
+          ||
+          (previousType == null
+            && nextType == 'dislike'
+            && newLikes == oldLikes
+            && newDislikes == oldDislikes + 1)
+          ||
+          (previousType == 'like'
+            && nextType == 'dislike'
+            && newLikes == oldLikes - 1
+            && newDislikes == oldDislikes + 1)
+        );
+    }
+
+    function validReactionWrite(ideaId) {
+      let parent = /databases/$(database)/documents/ideas/$(ideaId);
+      let previousType = resource == null ? null : resource.data.type;
+      let nextType = request.resource.data.type;
+      let oldParent = get(parent).data;
+      let newParent = getAfter(parent).data;
+
+      return signedIn()
+        && request.resource.data.keys().hasOnly(['type'])
+        && request.resource.data.keys().hasAll(['type'])
+        && nextType in ['like', 'dislike']
+        && (
+          (previousType == null
+            && nextType == 'like'
+            && newParent.likes == oldParent.likes + 1
+            && newParent.dislikes == oldParent.dislikes)
+          ||
+          (previousType == 'dislike'
+            && nextType == 'like'
+            && newParent.likes == oldParent.likes + 1
+            && newParent.dislikes == oldParent.dislikes - 1)
+          ||
+          (previousType == null
+            && nextType == 'dislike'
+            && newParent.likes == oldParent.likes
+            && newParent.dislikes == oldParent.dislikes + 1)
+          ||
+          (previousType == 'like'
+            && nextType == 'dislike'
+            && newParent.likes == oldParent.likes - 1
+            && newParent.dislikes == oldParent.dislikes + 1)
+        );
+    }
+
+    match /ideas/{ideaId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'title', 'description', 'category', 'votes',
+          'likes', 'dislikes', 'date', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'title', 'description', 'category', 'votes',
+          'likes', 'dislikes', 'date', 'createdAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 50
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.category in ['app', 'software', 'web']
+        && request.resource.data.votes == 0
+        && request.resource.data.likes == 0
+        && request.resource.data.dislikes == 0
+        && request.resource.data.date is string
+        && request.resource.data.date.size() <= 50
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if validIdeaReactionUpdate(ideaId);
+      allow delete: if false;
+
+      match /reactions/{userId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn()
+          && request.auth.uid == userId
+          && validReactionWrite(ideaId);
+        allow delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasAll([
+            'text', 'userId', 'userName', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text', 'userId', 'userName', 'createdAt'
+          ])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 2
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 40
+          && request.resource.data.createdAt == request.time;
+
+        allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+        allow update: if false;
+      }
+    }
+
+    // Contatori AI leggibili/scrivibili soltanto dal backend Admin SDK.
+    match /aiUsage/{userId} {
+      allow read, write: if false;
+    }
+
+    // Nessun accesso implicito alle altre collezioni.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
