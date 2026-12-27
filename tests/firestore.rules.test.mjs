@@ -114,6 +114,32 @@ describe("lettura e pubblicazione idee", () => {
     );
   });
 
+  it("consente al proprietario di modificare titolo e descrizione", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertSucceeds(updateDoc(doc(db, "ideas", "idea-1"), {
+      title: "Un'app per organizzare lo studio",
+      description: "Una piattaforma per organizzare lo studio e condividere risorse.",
+    }));
+  });
+
+  it("impedisce a un altro utente di modificare un'idea", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("bob").firestore();
+    await assertFails(updateDoc(doc(db, "ideas", "idea-1"), {
+      title: "Titolo modificato da un altro utente",
+    }));
+  });
+
+  it("impedisce al proprietario di cambiare categoria o contatori", async () => {
+    await seedIdea();
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const ref = doc(db, "ideas", "idea-1");
+    await assertFails(updateDoc(ref, { category: "web" }));
+    await assertFails(updateDoc(ref, { likes: 10 }));
+    await assertFails(updateDoc(ref, { title: "x" }));
+  });
+
   it("nega modifiche arbitrarie ai contatori e la cancellazione delle idee", async () => {
     await seedIdea();
     const db = testEnv.authenticatedContext("alice").firestore();
