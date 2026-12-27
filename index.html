@@ -628,20 +628,24 @@
         }
 
         db.collection("ideas").add({
-          title: title,
-          description: description,
+          title: title.trim(),
+          description: description.trim(),
           category: category,
           votes: 0,
           likes: 0,
           dislikes: 0,
           date: new Date().toLocaleString("it-IT"),
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        });
-
-        showToast("🚀 Idea pubblicata con successo!");
-
-        document.getElementById("title").value = "";
-        document.getElementById("description").value = "";
+        })
+          .then(() => {
+            showToast("🚀 Idea pubblicata con successo!");
+            document.getElementById("title").value = "";
+            document.getElementById("description").value = "";
+          })
+          .catch((error) => {
+            console.error("Errore pubblicazione idea:", error);
+            showToast("❌ Non è stato possibile pubblicare l'idea. Riprova.");
+          });
       }
 
       const texts = {
@@ -794,9 +798,13 @@
       function commentIdea(id) {
         if (!requireUser()) return;
 
-        const text = prompt("Scrivi un commento:");
-        if (!text || text.trim().length < 2) {
-          showToast("⚠️ Commento troppo corto");
+        const text = (prompt("Scrivi un commento:") || "").trim();
+        if (text.length < 2) {
+          showToast("⚠️ Il commento deve contenere almeno 2 caratteri");
+          return;
+        }
+        if (text.length > 500) {
+          showToast("⚠️ Il commento non può superare 500 caratteri");
           return;
         }
 
@@ -809,9 +817,14 @@
             text: text,
             userId: currentUser.uid,
             userName: showName
-              ? currentUser.displayName.split(" ")[0]
+              ? (currentUser.displayName || "Utente").split(" ")[0]
               : "👤 Utente anonimo",
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+          .then(() => showToast("💬 Commento pubblicato"))
+          .catch((error) => {
+            console.error("Errore pubblicazione commento:", error);
+            showToast("❌ Non è stato possibile pubblicare il commento.");
           });
       }
 
