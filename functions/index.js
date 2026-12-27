@@ -60,6 +60,7 @@ exports.analyzeProblem = onCall(
   {
     region: "europe-west1",
     secrets: [anthropicApiKey],
+    enforceAppCheck: true,
     maxInstances: 1,
     concurrency: 1,
     timeoutSeconds: 45,
