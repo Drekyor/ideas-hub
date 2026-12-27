@@ -20,7 +20,8 @@
 - [ ] Verificare tastiera, focus, contrasto, etichette e screen reader.
 - [ ] Verificare errori, caricamento, assenza dati e sessione scaduta.
 - [ ] Verificare compatibilità e migrazione dei documenti Firebase esistenti.
-- [ ] Definire cancellazione account e richieste privacy.
+- [ ] Definire cancellazione account e richieste privacy, inclusi commenti, reazioni, segnalazioni, backup e dati presso i fornitori.
+- [ ] Verificare che l'esportazione JSON copra tutte le categorie di dati che il titolare decide di rendere esportabili; oggi non include log, segnalazioni o dati detenuti dai fornitori.
 
 ## AI Lab — bloccato fino alla configurazione controllata
 - [ ] Verificare modello e prezzi correnti direttamente con Anthropic.
@@ -34,10 +35,17 @@
 ## Moderazione — non pronta per il pubblico
 - [ ] Approvare e pubblicare le linee guida della community.
 - [ ] Definire responsabile e procedura di revisione delle segnalazioni.
-- [ ] Implementare ruoli amministrativi verificati lato server, ad esempio custom claims assegnate da un processo protetto.
+- [x] Implementare la coda moderazione nascosta, protetta da custom claim e regole Firestore; nessun ruolo è assegnato automaticamente.
+- [ ] Assegnare il primo ruolo soltanto tramite procedura amministrativa server-side protetta, dopo aver individuato il responsabile.
 - [ ] Implementare audit log delle azioni di moderazione e criteri di conservazione.
-- [ ] Testare che utenti ordinari non possano leggere report o eseguire azioni amministrative.
+- [x] Test automatici: utenti ordinari non possono leggere report o eseguire azioni amministrative.
+- [ ] Eseguire un test end-to-end della coda con un account moderatore autorizzato.
 - [ ] Definire contatto, tempi di risposta e procedura di contestazione.
+
+## Documentazione e account
+- [x] Aggiungere README con anteprima locale, test e limiti attuali.
+- [x] Aggiungere esportazione JSON limitata alle idee e ai progetti AI associati all'account.
+- [ ] Completare e approvare le informative privacy e le regole community; le pagine HTML sono ancora bozze.
 
 ## Pubblicazione
 - [ ] Revisione finale del proprietario del progetto.
