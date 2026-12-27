@@ -6,6 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isModerator() {
+      return signedIn() && request.auth.token.moderator == true;
+    }
+
     function reactionPath(ideaId) {
       return /databases/$(database)/documents/ideas/$(ideaId)/reactions/$(request.auth.uid);
     }
@@ -212,7 +216,16 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && reportId == request.auth.uid + '_' + request.resource.data.targetType
           + '_' + request.resource.data.ideaId + '_' + request.resource.data.targetId;
-      allow read, update, delete: if false;
+      allow read: if isModerator();
+      allow update: if isModerator()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedBy'
+        ])
+        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
     }
 
     // Contatori AI leggibili/scrivibili soltanto dal backend Admin SDK.
