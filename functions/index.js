@@ -61,6 +61,7 @@ exports.analyzeProblem = onCall(
     region: "europe-west1",
     secrets: [anthropicApiKey],
     maxInstances: 1,
+    concurrency: 1,
     timeoutSeconds: 45,
     memory: "256MiB",
   },
