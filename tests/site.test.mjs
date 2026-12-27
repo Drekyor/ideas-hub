@@ -65,6 +65,10 @@ test("il profilo mostra solo i dati dell'account autenticato e offre l'uscita", 
   assert.match(html, /id=["']profileEmail["']/);
   assert.match(html, /id=["']profileProvider["']/);
   assert.match(html, /id=["']profileAuthButton["']/);
+  assert.match(html, /id=["']exportDataButton["']/);
+  assert.match(html, /async function exportMyData\(\)/);
+  assert.match(html, /ideas-hub-export/);
+  assert.match(html, /serializeFirestoreValue/);
   assert.match(html, /function updateProfilePanel\(user\)/);
   assert.match(html, /name\.textContent = user\.displayName/);
   assert.match(html, /email\.textContent = user\.email/);
