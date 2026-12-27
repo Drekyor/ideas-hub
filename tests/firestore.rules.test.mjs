@@ -306,12 +306,15 @@ describe("segnalazioni community", () => {
     });
     const moderatorDb = testEnv.authenticatedContext("mod", { moderator: true }).firestore();
     const report = doc(moderatorDb, "reports", "alice_idea_idea-1_idea-1");
-    await assertSucceeds(updateDoc(report, {
-      status: "reviewed", reviewedBy: "mod", reviewedAt: serverTimestamp(),
-    }));
     await assertFails(updateDoc(report, { reason: "other" }));
     await assertFails(updateDoc(report, {
       status: "pending", reviewedBy: "mod", reviewedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(report, {
+      status: "reviewed", reviewedBy: "mod", reviewedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(report, {
+      status: "dismissed", reviewedBy: "mod", reviewedAt: serverTimestamp(),
     }));
   });
 
