@@ -24,8 +24,8 @@ Checklist obbligatoria:
 1. Verificare che il progetto Firebase sia configurato correttamente e che il piano richiesto per Cloud Functions sia disponibile. La documentazione Firebase indica che per distribuire Cloud Functions è necessario il piano Blaze. Alcune quote possono rientrare in soglie senza costo, ma Blaze non equivale a un tetto massimo garantito della spesa.
 2. Un adulto responsabile deve configurare un budget e avvisi di spesa nel progetto cloud prima di abilitare chiamate reali. Il budget/avviso non è un interruttore istantaneo che garantisce l'arresto della spesa.
 3. Configurare la chiave Anthropic come secret server-side. Non inserirla mai in `index.html`, GitHub, log o file pubblici.
-4. Verificare che le regole Firestore neghino completamente al client lettura e scrittura della collezione `aiUsage`. Il ramo contiene `firestore.rules`; i test automatici verificano che `aiUsage` sia inaccessibile ai client.
-5. Configurare e testare Firebase App Check prima della produzione: la callable ora richiede App Check (`enforceAppCheck: true`); la site key reCAPTCHA Enterprise deve ancora essere registrata nella console e inserita nel frontend. Il limite per UID non impedisce abusi tramite account multipli; serve una protezione anti-abuso aggiuntiva.
+4. Verificare che le regole Firestore neghino completamente al client lettura e scrittura della collezione `aiUsage`. Il ramo contiene `firestore.rules`; la suite automatica verifica che `aiUsage` sia inaccessibile ai client e che i progetti salvati siano privati per proprietario.
+5. Configurare e testare Firebase App Check prima della produzione: la callable ora richiede App Check (`enforceAppCheck: true`). Il frontend contiene l'inizializzazione reCAPTCHA Enterprise ma la site key è ancora vuota: fino alla configurazione del provider in Firebase Console e all'inserimento della site key, l'AI Lab resta intenzionalmente bloccato. Il limite per UID non impedisce abusi tramite account multipli; serve una protezione anti-abuso aggiuntiva.
 6. Verificare l'informativa privacy e il consenso: la descrizione viene inviata ad Anthropic per l'elaborazione. Non inserire nomi, contatti, credenziali o dati sensibili.
 7. Testare autenticazione, quota, errori del provider, risposta JSON e layout su desktop e mobile nell'ambiente di test.
 8. Non distribuire su produzione finché revisione del codice, regole Firestore, privacy e limiti di spesa non sono stati approvati.
@@ -40,7 +40,7 @@ Il costo totale dipende dal modello Anthropic effettivamente disponibile, dal nu
 - Il limite di istanze riduce la concorrenza della funzione, ma non imposta un tetto monetario.
 - La quota viene prenotata prima della chiamata e restituita in caso di errore rilevato; una richiesta che il provider ha elaborato ma la cui risposta si perde potrebbe comunque avere un costo.
 - Le analisi sono bozze di supporto alla progettazione, non verifiche di mercato, consulenze professionali o garanzie di fattibilità.
-- Le analisi possono essere salvate nella sottocollezione privata `users/{uid}/projects`; le regole limitano lettura, modifica e cancellazione al proprietario.
+- Le analisi possono essere salvate nella sottocollezione privata `users/{uid}/projects`; la UI permette visualizzazione, rinomina ed eliminazione. Le regole limitano lettura, modifica e cancellazione al proprietario.
 
 ## Fonti tecniche
 
