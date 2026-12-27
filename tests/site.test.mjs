@@ -59,6 +59,15 @@ test("le pagine informative collegate dal footer esistono e sono chiaramente boz
   assert.match(privacy, /\[email dedicata\]|\[indirizzo email dedicato\]/);
 });
 
+test("l'esportazione dati è visibile nel profilo e dichiara il proprio ambito", () => {
+  assert.match(html, /id=["']exportDataButton["']/);
+  assert.match(html, /async function exportMyData\(\)/);
+  assert.match(html, /format: "ideas-hub-export"/);
+  assert.match(html, /where\("authorUid", "==", userAtStart\.uid\)/);
+  assert.match(html, /collection\("projects"\)\.get\(\)/);
+  assert.match(html, /Esportazione completata/);
+});
+
 test("il profilo mostra solo i dati dell'account autenticato e offre l'uscita", () => {
   assert.match(html, /id=["']profile["']/);
   assert.match(html, /id=["']profileName["']/);
