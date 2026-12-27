@@ -109,8 +109,7 @@ service cloud.firestore {
         && request.resource.data.date.size() <= 50
         && request.resource.data.createdAt == request.time;
 
-      allow update: if validIdeaReactionUpdate(ideaId)
-        || (signedIn()
+      allow update: if (signedIn()
           && resource.data.authorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description'])
           && request.resource.data.title is string
@@ -118,7 +117,8 @@ service cloud.firestore {
           && request.resource.data.title.size() <= 50
           && request.resource.data.description is string
           && request.resource.data.description.size() >= 10
-          && request.resource.data.description.size() <= 500);
+          && request.resource.data.description.size() <= 500)
+        || validIdeaReactionUpdate(ideaId);
       allow delete: if false;
 
       match /reactions/{userId} {
