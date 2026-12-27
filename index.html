@@ -444,15 +444,15 @@
       const recaptchaEnterpriseSiteKey = ""; // Configurare dopo la registrazione in Firebase App Check.
       let appCheckReady = false;
       if (recaptchaEnterpriseSiteKey) {
-        try {
-          firebase.appCheck().activate(
-            new firebase.appCheck.ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
-            true,
-          );
+        firebase.appCheck().activate(
+          new firebase.appCheck.ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
+          true,
+        ).then(() => {
           appCheckReady = true;
-        } catch (error) {
+        }).catch((error) => {
+          appCheckReady = false;
           console.error("App Check non inizializzato:", error);
-        }
+        });
       }
       const db = firebase.firestore();
       const aiFunctions = firebase.app().functions("europe-west1");
@@ -1335,6 +1335,7 @@
           currentUser = user;
           updateAuthButton(user);
           watchUserProjects(user);
+          renderIdeas();
           console.log("Login:", user.uid);
 
           // 🔥 SE C'ERA UN'AZIONE IN SOSPESO, ESEGUILA
@@ -1347,6 +1348,7 @@
           currentUser = null;
           updateAuthButton(null);
           watchUserProjects(null);
+          renderIdeas();
         }
       });
 
@@ -1388,7 +1390,7 @@
           "5": "other",
         };
         const choice = (prompt(
-          "Perché vuoi segnalare questo contenuto?\\n1. Spam o pubblicità\\n2. Insulti o molestie\\n3. Contenuto inappropriato\\n4. Informazioni potenzialmente fuorvianti\\n5. Altro\\n\\nInserisci un numero da 1 a 5."
+          "Perché vuoi segnalare questo contenuto?\n1. Spam o pubblicità\n2. Insulti o molestie\n3. Contenuto inappropriato\n4. Informazioni potenzialmente fuorvianti\n5. Altro\n\nInserisci un numero da 1 a 5."
         ) || "").trim();
         const reason = reasons[choice];
         if (!reason) {
