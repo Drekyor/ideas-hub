@@ -246,6 +246,38 @@ describe("segnalazioni community", () => {
     await assertFails(deleteDoc(report));
   });
 
+  it("accetta segnalazioni soltanto per contenuti esistenti", async () => {
+    await seedIdea("idea-1");
+    await seedComment("idea-1", "comment-1", "bob");
+    const db = testEnv.authenticatedContext("alice").firestore();
+
+    await assertSucceeds(setDoc(
+      doc(db, "reports", "alice_idea_idea-1_idea-1"),
+      reportData(),
+    ));
+    await assertSucceeds(setDoc(
+      doc(db, "reports", "alice_comment_idea-1_comment-1"),
+      reportData("alice", {
+        targetType: "comment",
+        targetId: "comment-1",
+      }),
+    ));
+    await assertFails(setDoc(
+      doc(db, "reports", "alice_idea_missing_missing"),
+      reportData("alice", {
+        ideaId: "missing",
+        targetId: "missing",
+      }),
+    ));
+    await assertFails(setDoc(
+      doc(db, "reports", "alice_comment_idea-1_missing"),
+      reportData("alice", {
+        targetType: "comment",
+        targetId: "missing",
+      }),
+    ));
+  });
+
   it("rifiuta motivazioni e stati non previsti", async () => {
     const db = testEnv.authenticatedContext("alice").firestore();
     await assertFails(setDoc(
