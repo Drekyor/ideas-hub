@@ -179,7 +179,18 @@ service cloud.firestore {
 
     // Segnalazioni: un solo invio per utente e contenuto; lettura e moderazione restano lato server/console.
     match /reports/{reportId} {
+      function validReportTarget() {
+        let data = request.resource.data;
+        let ideaPath = /databases/$(database)/documents/ideas/$(data.ideaId);
+        let commentPath = /databases/$(database)/documents/ideas/$(data.ideaId)/comments/$(data.targetId);
+        return (data.targetType == 'idea'
+            && data.targetId == data.ideaId
+            && exists(ideaPath))
+          || (data.targetType == 'comment' && exists(commentPath));
+      }
+
       allow create: if signedIn()
+        && validReportTarget()
         && request.resource.data.keys().hasAll([
           'targetType', 'ideaId', 'targetId', 'reason',
           'reporterUid', 'status', 'createdAt'
