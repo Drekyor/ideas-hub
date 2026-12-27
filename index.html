@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ideas Hub</title>
+    <meta name="description" content="Ideas Hub è uno spazio aperto per condividere idee, esplorare problemi e sviluppare progetti digitali insieme alla community." />
+    <meta name="theme-color" content="#090d18" />
+    <title>Ideas Hub — Dall’idea alla realtà</title>
 
     <style>
       :root {
@@ -35,6 +37,13 @@
       }
       a { color: inherit; text-decoration: none; }
       button, input, textarea, select { font: inherit; }
+      :focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+      .skip-link {
+        position: absolute; z-index: 1000; top: 10px; left: 10px;
+        padding: 10px 14px; border-radius: 10px; background: var(--accent-2);
+        color: #07131a; font-weight: 700; transform: translateY(-160%);
+      }
+      .skip-link:focus { transform: translateY(0); }
       button, a, select { -webkit-tap-highlight-color: transparent; }
       .site-shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
       .topbar {
@@ -234,6 +243,7 @@
   </head>
 
   <body>
+    <a class="skip-link" href="#main-content">Salta al contenuto</a>
     <div id="toast" role="status" aria-live="polite"></div>
     <div class="site-shell">
       <header class="topbar">
@@ -257,7 +267,7 @@
         </div>
       </header>
 
-      <main>
+      <main id="main-content">
         <section class="hero">
           <div class="hero-content">
             <div class="eyebrow">Uno spazio aperto alle possibilità</div>
@@ -642,8 +652,6 @@
           return;
         }
 
-        lastPostTime = now;
-
         const title = document.getElementById("title").value;
         const description = document.getElementById("description").value;
         const category = document.getElementById("category").value;
@@ -679,6 +687,9 @@
           showToast("Descrizione non valida o senza senso");
           return;
         }
+
+        // Il cooldown parte soltanto quando i dati hanno superato la validazione.
+        lastPostTime = now;
 
         db.collection("ideas").add({
           title: title.trim(),
