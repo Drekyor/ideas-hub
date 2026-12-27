@@ -76,6 +76,8 @@ test("la coda moderazione è nascosta e richiede un claim esplicito", () => {
   assert.match(html, /function watchModerationQueue\(user\)/);
   assert.match(html, /token\.claims\.moderator !== true/);
   assert.match(html, /function updateReportStatus\(reportId, status\)/);
+  assert.match(html, /async function loadModerationTarget\(report, element\)/);
+  assert.match(html, /contentPreview\.textContent/);
   assert.match(html, /reviewedBy: currentUser\.uid/);
 });
 
