@@ -177,6 +177,33 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
+    // Segnalazioni: un solo invio per utente e contenuto; lettura e moderazione restano lato server/console.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'targetType', 'ideaId', 'targetId', 'reason',
+          'reporterUid', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'targetType', 'ideaId', 'targetId', 'reason',
+          'reporterUid', 'status', 'createdAt'
+        ])
+        && request.resource.data.targetType in ['idea', 'comment']
+        && request.resource.data.ideaId is string
+        && request.resource.data.ideaId.size() > 0
+        && request.resource.data.ideaId.size() <= 150
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 150
+        && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'misinformation', 'other']
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && reportId == request.auth.uid + '_' + request.resource.data.targetType
+          + '_' + request.resource.data.ideaId + '_' + request.resource.data.targetId;
+      allow read, update, delete: if false;
+    }
+
     // Contatori AI leggibili/scrivibili soltanto dal backend Admin SDK.
     match /aiUsage/{userId} {
       allow read, write: if false;
