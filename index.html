@@ -147,6 +147,11 @@
       .project-actions .danger { color: #ff9a9a; border-color: rgba(255,120,120,.25); }
       .report-btn { margin-left: auto; color: #ffbf8b !important; border-color: rgba(255,191,139,.25) !important; }
       .auth-button { white-space: nowrap; }
+      .account-grid { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+      .account-details { min-width: 0; }
+      .account-details strong { display: block; font-size: 17px; }
+      .account-details p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+      .account-note { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
       .workspace { padding: 34px; border: 1px solid var(--line); border-radius: 26px; background: linear-gradient(145deg, rgba(22,31,53,.92), rgba(14,20,36,.94)); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
       .workspace-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
       .workspace-top h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -266,6 +271,7 @@
             <a href="#publish">Condividi un’idea</a>
             <a href="#discover">Esplora</a>
             <a href="#projects">I miei progetti</a>
+            <a href="#profile">Account</a>
           </nav>
           <label class="sr-only" for="lang">Seleziona lingua</label>
           <select id="lang" onchange="changeLang()" aria-label="Seleziona lingua">
@@ -374,6 +380,27 @@
             <div id="projectsList" class="project-list" aria-live="polite">
               <div class="empty-state">Accedi per visualizzare i tuoi progetti salvati.</div>
             </div>
+          </div>
+        </section>
+
+        <section class="section" id="profile">
+          <div class="workspace">
+            <div class="workspace-top">
+              <div>
+                <div class="section-kicker">Il tuo account</div>
+                <h2>Profilo</h2>
+                <p>Gestisci la sessione e consulta le informazioni condivise dal provider di accesso.</p>
+              </div>
+            </div>
+            <div class="account-grid">
+              <div class="account-details" aria-live="polite">
+                <strong id="profileName">Non hai effettuato l’accesso</strong>
+                <p id="profileEmail">Accedi per visualizzare i dettagli del tuo account.</p>
+                <p id="profileProvider"></p>
+              </div>
+              <button type="button" class="button-secondary" id="profileAuthButton">Accedi con Google</button>
+            </div>
+            <p class="account-note">Le informazioni mostrate provengono dal provider di accesso e sono visibili soltanto in questa sessione del tuo account. Per modificare nome o email, usa le impostazioni del tuo account Google.</p>
           </div>
         </section>
 
@@ -1330,9 +1357,37 @@
 
       function updateAuthButton(user) {
         const button = document.getElementById("authButton");
-        if (!button) return;
-        button.textContent = user ? "Esci (" + (user.displayName || "account").split(" ")[0] + ")" : "Accedi con Google";
-        button.onclick = user ? logout : login;
+        if (button) {
+          button.textContent = user ? "Esci (" + (user.displayName || "account").split(" ")[0] + ")" : "Accedi con Google";
+          button.onclick = user ? logout : login;
+        }
+        updateProfilePanel(user);
+      }
+
+      function updateProfilePanel(user) {
+        const name = document.getElementById("profileName");
+        const email = document.getElementById("profileEmail");
+        const provider = document.getElementById("profileProvider");
+        const action = document.getElementById("profileAuthButton");
+        if (!name || !email || !provider || !action) return;
+
+        if (!user) {
+          name.textContent = "Non hai effettuato l’accesso";
+          email.textContent = "Accedi per visualizzare i dettagli del tuo account.";
+          provider.textContent = "";
+          action.textContent = "Accedi con Google";
+          action.onclick = login;
+          return;
+        }
+
+        const providerIds = (user.providerData || []).map((item) => item.providerId);
+        const providerNames = providerIds.includes("google.com") ? "Google" :
+          providerIds.includes("password") ? "Email e password" : "Provider esterno";
+        name.textContent = user.displayName || "Utente";
+        email.textContent = user.email || "Email non condivisa";
+        provider.textContent = "Accesso tramite " + providerNames;
+        action.textContent = "Esci dall’account";
+        action.onclick = logout;
       }
 
       function logout() {
