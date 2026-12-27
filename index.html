@@ -124,6 +124,15 @@
       .ai-output p, .ai-output li { color: var(--muted); font-size: 13px; }
       .ai-output ul, .ai-output ol { padding-left: 19px; margin: 7px 0; }
       .ai-output .ai-tag { display: inline-flex; padding: 4px 9px; border: 1px solid rgba(105,224,193,.2); border-radius: 999px; color: #9debd5; font-size: 10px; }
+      .project-card { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.025); }
+      .project-card h3 { margin: 0 0 6px; font-size: 16px; }
+      .project-card p { margin: 7px 0; color: var(--muted); font-size: 13px; }
+      .project-card small { color: #8793ad; font-size: 11px; }
+      .project-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+      .project-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .project-actions button, .auth-button { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,.04); color: var(--text); cursor: pointer; font-size: 12px; }
+      .project-actions .danger { color: #ff9a9a; border-color: rgba(255,120,120,.25); }
+      .auth-button { white-space: nowrap; }
       .workspace { padding: 34px; border: 1px solid var(--line); border-radius: 26px; background: linear-gradient(145deg, rgba(22,31,53,.92), rgba(14,20,36,.94)); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
       .workspace-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
       .workspace-top h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -198,6 +207,7 @@
         .workspace { padding: 22px; }
         .ai-lab { padding: 22px; }
         .ai-lab-grid { grid-template-columns: 1fr; }
+        .project-list { grid-template-columns: 1fr; }
         #ideasList { grid-template-columns: 1fr; }
       }
       @media (max-width: 520px) {
@@ -230,12 +240,13 @@
           <span class="brand-mark">IH</span>
           <span class="brand-name">Ideas Hub</span>
         </a>
-        <div class="topbar-right">
+        <div class="topbar-right"><button type="button" class="auth-button" id="authButton">Accedi con Google</button>
           <nav class="nav-links" aria-label="Navigazione principale">
             <a href="#how-it-works">Come funziona</a>
             <a href="#ai-lab">AI Lab</a>
             <a href="#publish">Condividi un’idea</a>
             <a href="#discover">Esplora</a>
+            <a href="#projects">I miei progetti</a>
           </nav>
           <select id="lang" onchange="changeLang()" aria-label="Seleziona lingua">
             <option value="it">🇮🇹 Italiano</option>
@@ -325,6 +336,23 @@
                   <span>La prima analisi apparirà qui.</span>
                 </div>
               </div>
+              <button type="button" class="button-secondary" id="saveAiProjectButton" hidden disabled style="margin-top:12px;width:100%">Salva nei miei progetti</button>
+              <p class="ai-lab-note" id="aiSaveStatus" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="projects">
+          <div class="workspace">
+            <div class="workspace-top">
+              <div>
+                <div class="section-kicker">Il tuo spazio di lavoro</div>
+                <h2>I miei progetti</h2>
+                <p>Raccogli le analisi AI che vuoi riprendere e sviluppare.</p>
+              </div>
+            </div>
+            <div id="projectsList" class="project-list" aria-live="polite">
+              <div class="empty-state">Accedi per visualizzare i tuoi progetti salvati.</div>
             </div>
           </div>
         </section>
@@ -399,6 +427,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check-compat.js"></script>
 
     <script>
       const firebaseConfig = {
@@ -411,11 +440,28 @@
       };
 
       firebase.initializeApp(firebaseConfig);
+      const recaptchaEnterpriseSiteKey = ""; // Configurare dopo la registrazione in Firebase App Check.
+      let appCheckReady = false;
+      if (recaptchaEnterpriseSiteKey) {
+        try {
+          firebase.appCheck().activate(
+            new firebase.appCheck.ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
+            true,
+          );
+          appCheckReady = true;
+        } catch (error) {
+          console.error("App Check non inizializzato:", error);
+        }
+      }
       const db = firebase.firestore();
       const aiFunctions = firebase.app().functions("europe-west1");
       const analyzeProblemCallable = aiFunctions.httpsCallable("analyzeProblem");
 
       let ideas = [];
+      let currentAiAnalysis = null;
+      let currentAiProblem = "";
+      let currentAiAudience = "";
+      let projectsUnsubscribe = null;
       const commentUnsubscribers = new Map();
 
       function isValidText(text) {
@@ -935,6 +981,10 @@
 
         if (!requireUser()) return;
 
+        if (!appCheckReady) {
+          showToast("AI Lab in attesa della configurazione App Check.");
+          return;
+        }
         button.disabled = true;
         button.textContent = "Analisi in corso…";
         output.replaceChildren();
@@ -950,6 +1000,13 @@
           });
           const data = response.data || {};
           if (!data.analysis) throw new Error("Risposta AI non valida.");
+          currentAiAnalysis = data.analysis;
+          currentAiProblem = raw;
+          currentAiAudience = audience.value;
+          const saveButton = document.getElementById("saveAiProjectButton");
+          saveButton.hidden = false;
+          saveButton.disabled = false;
+          document.getElementById("aiSaveStatus").textContent = "Puoi salvare questa analisi nel tuo spazio progetti.";
           renderAiAnalysis(data.analysis, data.model || "Claude");
         } catch (error) {
           output.replaceChildren();
@@ -964,6 +1021,7 @@
       }
 
       document.getElementById("aiAnalyzeButton")?.addEventListener("click", createAiLabAnalysis);
+      document.getElementById("saveAiProjectButton")?.addEventListener("click", saveAiProject);
 
       function analyzeIdea(id, text) {
         const t = text.toLowerCase();
@@ -1056,6 +1114,129 @@
       const auth = firebase.auth();
       let currentUser = null;
 
+      function setProjectsMessage(message) {
+        const container = document.getElementById("projectsList");
+        if (!container) return;
+        container.replaceChildren();
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = message;
+        container.appendChild(empty);
+      }
+
+      function renderProjects(snapshot) {
+        const container = document.getElementById("projectsList");
+        if (!container) return;
+        container.replaceChildren();
+        if (snapshot.empty) {
+          setProjectsMessage("Non hai ancora salvato progetti. Prova l'AI Lab per creare la prima scheda.");
+          return;
+        }
+        snapshot.forEach((projectDoc) => {
+          const project = projectDoc.data();
+          const card = document.createElement("article");
+          card.className = "project-card";
+          const title = document.createElement("h3");
+          title.textContent = project.title || "Progetto senza titolo";
+          const problem = document.createElement("p");
+          problem.textContent = project.problem || "";
+          const solution = document.createElement("p");
+          solution.textContent = project.analysis?.solution || "Soluzione da approfondire.";
+          const date = document.createElement("small");
+          const created = project.createdAt?.toDate?.();
+          date.textContent = created ? "Salvato il " + created.toLocaleDateString("it-IT") : "Data non disponibile";
+          const actions = document.createElement("div");
+          actions.className = "project-actions";
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "danger";
+          deleteButton.textContent = "Elimina";
+          deleteButton.addEventListener("click", () => deleteProject(projectDoc.id));
+          actions.append(deleteButton);
+          card.append(title, problem, solution, date, actions);
+          container.appendChild(card);
+        });
+      }
+
+      async function saveAiProject() {
+        if (!currentAiAnalysis || !currentAiProblem) {
+          showToast("Non c'è un'analisi da salvare.");
+          return;
+        }
+        if (!currentUser) {
+          showToast("Accedi per salvare il progetto.");
+          login();
+          return;
+        }
+        const title = (prompt("Dai un titolo al progetto (3–80 caratteri):") || "").trim();
+        if (title.length < 3 || title.length > 80) {
+          showToast("Il titolo deve contenere da 3 a 80 caratteri.");
+          return;
+        }
+        const button = document.getElementById("saveAiProjectButton");
+        button.disabled = true;
+        try {
+          await db.collection("users").doc(currentUser.uid).collection("projects").add({
+            title,
+            problem: currentAiProblem,
+            audience: currentAiAudience,
+            analysis: currentAiAnalysis,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+          document.getElementById("aiSaveStatus").textContent = "Progetto salvato nel tuo spazio personale.";
+          showToast("Progetto salvato.");
+        } catch (error) {
+          console.error("Errore salvataggio progetto:", error);
+          showToast("Non è stato possibile salvare il progetto.");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function deleteProject(projectId) {
+        if (!currentUser || !confirm("Vuoi eliminare questo progetto salvato?")) return;
+        try {
+          await db.collection("users").doc(currentUser.uid).collection("projects").doc(projectId).delete();
+          showToast("Progetto eliminato.");
+        } catch (error) {
+          console.error("Errore eliminazione progetto:", error);
+          showToast("Non è stato possibile eliminare il progetto.");
+        }
+      }
+
+      function watchUserProjects(user) {
+        if (projectsUnsubscribe) {
+          projectsUnsubscribe();
+          projectsUnsubscribe = null;
+        }
+        if (!user) {
+          setProjectsMessage("Accedi per visualizzare i tuoi progetti salvati.");
+          return;
+        }
+        projectsUnsubscribe = db.collection("users").doc(user.uid).collection("projects")
+          .orderBy("createdAt", "desc")
+          .onSnapshot(renderProjects, (error) => {
+            console.error("Errore caricamento progetti:", error);
+            setProjectsMessage("Non è stato possibile caricare i progetti.");
+          });
+      }
+
+      function updateAuthButton(user) {
+        const button = document.getElementById("authButton");
+        if (!button) return;
+        button.textContent = user ? "Esci (" + (user.displayName || "account").split(" ")[0] + ")" : "Accedi con Google";
+        button.onclick = user ? logout : login;
+      }
+
+      function logout() {
+        auth.signOut().catch((error) => {
+          console.error("Logout error:", error);
+          showToast("Non è stato possibile uscire.");
+        });
+      }
+      let currentUser = null;
+
       // recupera utente dopo redirect Google
       auth
         .getRedirectResult()
@@ -1073,6 +1254,8 @@
       auth.onAuthStateChanged((user) => {
         if (user) {
           currentUser = user;
+          updateAuthButton(user);
+          watchUserProjects(user);
           console.log("Login:", user.uid);
 
           // 🔥 SE C'ERA UN'AZIONE IN SOSPESO, ESEGUILA
@@ -1081,6 +1264,10 @@
             window.pendingAction = null;
             action();
           }
+        } else {
+          currentUser = null;
+          updateAuthButton(null);
+          watchUserProjects(null);
         }
       });
 
