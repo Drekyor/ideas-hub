@@ -8,9 +8,11 @@
 - [x] Progetti personali con regole Firestore per proprietario.
 - [x] Segnalazione di idee e commenti.
 - [x] Regole Firestore collegate in firebase.json.
-- [x] Suite automatica delle regole Firestore.
-- [x] GitHub Actions completata con esito success sul commit 6b90660.
-- [x] La funzione AI richiede autenticazione e App Check lato server.
+- [x] Suite automatica Firestore e controlli statici del sito.
+- [x] GitHub Actions completata con esito success sul commit 31511c45; la nuova suite con controlli export è in esecuzione sul commit più recente.
+- [x] La funzione AI richiede autenticazione e App Check lato server; il client resta bloccato finché App Check non è configurato.
+- [x] Esportazione JSON di idee attribuite all'account e progetti AI salvati.
+- [x] README con istruzioni di anteprima locale e test.
 - [x] Nessun merge o deploy eseguito.
 
 ## Da completare prima di un test di accettazione
