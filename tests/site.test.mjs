@@ -58,3 +58,13 @@ test("le pagine informative collegate dal footer esistono e sono chiaramente boz
   assert.match(privacy, /\[nome e cognome o organizzazione\]/);
   assert.match(privacy, /\[email dedicata\]|\[indirizzo email dedicato\]/);
 });
+
+test("la navigazione resta disponibile sui piccoli schermi", () => {
+  assert.match(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*flex/i);
+  assert.doesNotMatch(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*none/i);
+});
+
+test("i contenuti utente non vengono inseriti con innerHTML", () => {
+  assert.doesNotMatch(html, /\.innerHTML\s*=/);
+  assert.doesNotMatch(html, /\beval\s*\(/);
+});
