@@ -72,8 +72,19 @@ exports.analyzeProblem = onCall(
       );
     }
 
-    const problem = cleanText(request.data?.problem, MAX_PROBLEM_LENGTH);
+    const submittedProblem = request.data?.problem;
+    const problem = cleanText(submittedProblem, MAX_PROBLEM_LENGTH);
     const audience = cleanText(request.data?.audience, 40);
+
+    if (
+      typeof submittedProblem !== "string" ||
+      submittedProblem.trim().length > MAX_PROBLEM_LENGTH
+    ) {
+      throw new HttpsError(
+        "invalid-argument",
+        "La descrizione non può superare 1000 caratteri."
+      );
+    }
 
     if (problem.length < 25) {
       throw new HttpsError(
@@ -103,6 +114,15 @@ exports.analyzeProblem = onCall(
       const usageDoc = await transaction.get(usageRef);
       const usage = usageDoc.exists ? usageDoc.data() : {};
       const count = usage.day === day ? (usage.count || 0) : 0;
+      const lastRequestAt = usage.day === day ? usage.lastRequestAt : null;
+      const lastRequestMs = lastRequestAt?.toMillis?.() || 0;
+
+      if (lastRequestMs && Date.now() - lastRequestMs < 30000) {
+        throw new HttpsError(
+          "resource-exhausted",
+          "Attendi 30 secondi prima di richiedere un'altra analisi."
+        );
+      }
 
       if (count >= DAILY_ANALYSIS_LIMIT) {
         throw new HttpsError(
@@ -116,6 +136,7 @@ exports.analyzeProblem = onCall(
         {
           day,
           count: count + 1,
+          lastRequestAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         },
         {merge: true}
