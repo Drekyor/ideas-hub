@@ -57,3 +57,17 @@ La UI permette agli utenti autenticati di segnalare un'idea o un commento scegli
 Le regole Firestore consentono soltanto la creazione autenticata, verificano che il reporter corrisponda all'UID autenticato e che lo stato iniziale sia `pending`. I client non possono leggere, modificare o cancellare segnalazioni. La revisione deve essere eseguita da una persona autorizzata nella console Firebase o tramite un futuro backend con ruoli amministrativi verificati; non esiste ancora una dashboard moderatore e non bisogna esporre i report agli utenti normali.
 
 Non inserire dati personali o dettagli sensibili nelle motivazioni: la UI raccoglie soltanto una categoria. Prima di aprire la community al pubblico, definire una policy di moderazione, un contatto per richieste di assistenza e tempi di revisione/cancellazione dei report.
+
+
+## Coda di moderazione — autorizzazione controllata
+
+La coda è nascosta per impostazione predefinita. Il browser richiede il custom claim Firebase Authentication `moderator: true` e Firestore applica lo stesso controllo nelle Security Rules. La UI non assegna ruoli e non esiste una callable pubblica per promuovere account.
+
+- Solo un amministratore fidato del progetto, tramite Firebase Admin SDK in un ambiente server controllato, può assegnare o revocare il custom claim.
+- Non assegnare il ruolo tramite campi Firestore modificabili dall'utente, parametri URL, codice client o una funzione pubblica senza autorizzazione amministrativa.
+- Dopo l'assegnazione, l'utente deve aggiornare il token di autenticazione; la UI richiede un refresh del token.
+- La coda legge al massimo 50 segnalazioni `pending`. Potrebbe essere necessario creare l'indice composito Firestore per `status` e `createdAt`.
+- Il moderatore può soltanto passare una segnalazione da `pending` a `reviewed` o `dismissed`, registrando UID e timestamp. Non può alterare la motivazione, il contenuto segnalato o il reporter.
+- Le segnalazioni archiviate restano conservate; non è implementata una cancellazione automatica né una procedura di ricorso.
+
+L'assegnazione del primo ruolo e la gestione delle credenziali devono essere eseguite dal proprietario adulto del progetto o da un adulto responsabile. Prima del rilascio, definire un processo di moderazione, un contatto per gli utenti e una policy di conservazione dei report.
