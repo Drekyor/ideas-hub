@@ -327,7 +327,7 @@
                   </label>
                   <button type="button" id="aiAnalyzeButton">✨ Analizza con AI</button>
                 </div>
-                <p class="ai-lab-note">Richiede l'accesso con Google. Limite attuale: 2 analisi al giorno per account. Il testo viene inviato al servizio AI esterno e non viene salvato da Ideas Hub.</p>
+                <p class="ai-lab-note">Richiede l'accesso con Google. Limite attuale: 2 analisi al giorno per account. Il testo viene inviato al servizio AI esterno; l’analisi viene salvata solo se scegli esplicitamente di conservarla nei tuoi progetti.</p>
               </div>
               <div class="ai-output" id="aiOutput" aria-live="polite">
                 <div class="ai-output-empty">
@@ -1112,7 +1112,6 @@
       }
 
       const auth = firebase.auth();
-      let currentUser = null;
 
       function setProjectsMessage(message) {
         const container = document.getElementById("projectsList");
