@@ -191,7 +191,6 @@ exports.analyzeProblem = onCall(
         body: JSON.stringify({
           model: "claude-haiku-5-5",
           max_tokens: 750,
-          temperature: 0.2,
           system: systemPrompt,
           messages: [{role: "user", content: userPrompt}],
         }),
