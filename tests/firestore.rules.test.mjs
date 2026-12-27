@@ -218,6 +218,7 @@ describe("segnalazioni community", () => {
   });
 
   it("consente a un utente autenticato di segnalare un contenuto una sola volta", async () => {
+    await seedIdea("idea-1");
     const db = testEnv.authenticatedContext("alice").firestore();
     const report = doc(db, "reports", "alice_idea_idea-1_idea-1");
     await assertSucceeds(setDoc(report, reportData()));
@@ -238,6 +239,7 @@ describe("segnalazioni community", () => {
   });
 
   it("impedisce ai client di leggere, modificare o cancellare le segnalazioni", async () => {
+    await seedIdea("idea-1");
     const aliceDb = testEnv.authenticatedContext("alice").firestore();
     const report = doc(aliceDb, "reports", "alice_idea_idea-1_idea-1");
     await assertSucceeds(setDoc(report, reportData()));
