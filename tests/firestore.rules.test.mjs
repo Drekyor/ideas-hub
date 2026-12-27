@@ -205,6 +205,60 @@ describe("reazioni e contatori", () => {
   });
 });
 
+describe("segnalazioni community", () => {
+  const reportData = (reporterUid = "alice", overrides = {}) => ({
+    targetType: "idea",
+    ideaId: "idea-1",
+    targetId: "idea-1",
+    reason: "spam",
+    reporterUid,
+    status: "pending",
+    createdAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  it("consente a un utente autenticato di segnalare un contenuto una sola volta", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    const report = doc(db, "reports", "alice_idea_idea-1_idea-1");
+    await assertSucceeds(setDoc(report, reportData()));
+    await assertFails(setDoc(report, reportData()));
+  });
+
+  it("nega segnalazioni anonime e tentativi di impersonare un altro utente", async () => {
+    const anonymousDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(setDoc(
+      doc(anonymousDb, "reports", "anon_idea_idea-1_idea-1"),
+      reportData("anonymous"),
+    ));
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(
+      doc(aliceDb, "reports", "alice_idea_idea-1_idea-1"),
+      reportData("bob"),
+    ));
+  });
+
+  it("impedisce ai client di leggere, modificare o cancellare le segnalazioni", async () => {
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    const report = doc(aliceDb, "reports", "alice_idea_idea-1_idea-1");
+    await assertSucceeds(setDoc(report, reportData()));
+    await assertFails(getDoc(report));
+    await assertFails(updateDoc(report, { status: "reviewed" }));
+    await assertFails(deleteDoc(report));
+  });
+
+  it("rifiuta motivazioni e stati non previsti", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(
+      doc(db, "reports", "alice_idea_idea-1_idea-1"),
+      reportData("alice", { reason: "custom text" }),
+    ));
+    await assertFails(setDoc(
+      doc(db, "reports", "alice_idea_idea-1_idea-1"),
+      reportData("alice", { status: "approved" }),
+    ));
+  });
+});
+
 describe("contatori AI", () => {
   it("consente a un utente di creare e leggere i propri progetti", async () => {
     const db = testEnv.authenticatedContext("alice").firestore();
