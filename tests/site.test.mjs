@@ -74,6 +74,8 @@ test("il profilo mostra solo i dati dell'account autenticato e offre l'uscita", 
 test("la coda moderazione è nascosta e richiede un claim esplicito", () => {
   assert.match(html, /id=["']moderationSection["'][^>]*hidden/);
   assert.match(html, /id=["']myIdeasList["']/);
+  assert.match(html, /async function editMyIdea\(/);
+  assert.match(html, /editButton\.textContent = "Modifica"/);
   assert.match(html, /where\("authorUid", "==", user\.uid\)/);
   assert.match(html, /authorUid: currentUser\.uid/);
   assert.match(html, /function watchModerationQueue\(user\)/);
