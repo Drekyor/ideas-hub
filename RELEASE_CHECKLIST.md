@@ -14,6 +14,9 @@
 - [x] Esportazione JSON di idee attribuite all'account e progetti AI salvati.
 - [x] README con istruzioni di anteprima locale e test.
 - [x] Nessun merge o deploy eseguito.
+- [x] Scelto un sottodominio gratuito Cloudflare Pages per la preview: `ideas-hub-community.pages.dev` (slug non ancora riservato).
+- [x] Aggiunto build script che limita l'output statico alle sole pagine pubbliche e agli header.
+- [x] Aggiunti header HTTP di base per il deployment statico.
 
 ## Da completare prima di un test di accettazione
 - [ ] Rivedere ogni regola Firestore rispetto alle operazioni effettive del client e ai dati esistenti.
@@ -50,6 +53,8 @@
 - [ ] Completare e approvare le informative privacy e le regole community; le pagine HTML sono ancora bozze.
 
 ## Pubblicazione
+- [ ] Creare Cloudflare Pages e verificare la disponibilità dello slug `ideas-hub-community`; usare il branch redesign soltanto come Preview.
+- [ ] Verificare il deployment Preview, HTTPS e navigazione su dispositivi reali.
 - [ ] Revisione finale del proprietario del progetto.
 - [ ] Approvazione esplicita della PR.
 - [ ] Merge autorizzato.
