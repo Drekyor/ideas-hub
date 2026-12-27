@@ -50,7 +50,11 @@ test("la pagina include metadati essenziali e un link per saltare al contenuto",
 test("le pagine informative collegate dal footer esistono e sono chiaramente bozze", async () => {
   const privacy = await readFile(new URL("../privacy.html", import.meta.url), "utf8");
   const community = await readFile(new URL("../community.html", import.meta.url), "utf8");
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
 
+  assert.match(readme, /Funzionalità presenti nel ramo di sviluppo/);
+  assert.match(readme, /npm install --prefix tests/);
+  assert.match(readme, /L'esportazione JSON copre le idee attribuite all'account/);
   assert.match(html, /href=["']privacy\.html["']/);
   assert.match(html, /href=["']community\.html["']/);
   assert.match(privacy, /Bozza — non pubblicare senza revisione/);
