@@ -129,9 +129,17 @@
       }
       .form-box button:hover, .idea button:hover { transform: translateY(-1px); filter: brightness(1.06); }
       .form-box button { width: auto; min-width: 190px; justify-self: start; }
-      .ideas-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 58px 0 20px; }
+      .ideas-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 58px 0 20px; }
       .ideas-toolbar h2 { margin: 0; font-size: 25px; letter-spacing: -.04em; }
+      .ideas-count { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+      .discovery-controls { display: grid; grid-template-columns: minmax(0, 1fr) 210px 170px; gap: 11px; margin: 0 0 20px; }
+      .discovery-controls input, .discovery-controls select { min-width: 0; }
       #sortSelect { width: auto; min-width: 155px; }
+      .empty-state { grid-column: 1 / -1; padding: 34px 22px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); text-align: center; }
+      .empty-state strong { display: block; margin-bottom: 5px; color: var(--text); font-size: 16px; }
+      .idea-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .idea-actions button { flex: 1; min-width: 58px; }
+      .read-more { width: auto !important; min-height: 0 !important; padding: 3px 0 !important; background: transparent !important; color: #b7adff !important; font-size: 12px !important; }
       #ideasList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
       .idea {
         position: relative; overflow: hidden; width: 100%; padding: 22px; border: 1px solid var(--line);
@@ -183,6 +191,7 @@
         .form-box button { width: 100%; }
         .workspace-top { align-items: start; flex-direction: column; }
         .ideas-toolbar { align-items: start; flex-direction: column; }
+        .discovery-controls { grid-template-columns: 1fr; }
         #sortSelect { width: 100%; }
         .footer { flex-direction: column; }
       }
@@ -300,11 +309,22 @@
             <div>
               <div class="section-kicker">La community</div>
               <h2>Idee da cui partire.</h2>
+              <p class="ideas-count" id="ideasCount" aria-live="polite">Caricamento delle idee…</p>
             </div>
             <select id="sortSelect" onchange="renderIdeas()" aria-label="Ordina le idee">
               <option value="likes">🔥 Più votate</option>
               <option value="date">🕒 Più recenti</option>
             </select>
+          </div>
+          <div class="discovery-controls">
+            <input id="ideaSearch" type="search" oninput="renderIdeas()" data-i18n-placeholder="searchPlaceholder" placeholder="Cerca per parola chiave…" aria-label="Cerca nelle idee" />
+            <select id="categoryFilter" onchange="renderIdeas()" aria-label="Filtra per categoria">
+              <option value="all" data-i18n="allCategories">Tutte le categorie</option>
+              <option value="app">📱 App</option>
+              <option value="software">💻 Software</option>
+              <option value="web">🌐 Pagina Web</option>
+            </select>
+            <button type="button" class="button-secondary" id="clearFilters" onclick="clearIdeaFilters()">Azzera filtri</button>
           </div>
           <div id="ideasList" aria-live="polite"></div>
         </section>
@@ -370,61 +390,121 @@
 
       function renderIdeas() {
         const ideasList = document.getElementById("ideasList");
-        ideasList.innerHTML = "";
+        ideasList.replaceChildren();
 
         const sortBy = document.getElementById("sortSelect")?.value || "likes";
+        const searchTerm = (document.getElementById("ideaSearch")?.value || "").trim().toLocaleLowerCase();
+        const selectedCategory = document.getElementById("categoryFilter")?.value || "all";
 
-        if (sortBy === "likes") {
-          ideas.sort((a, b) => (b.likes || 0) - (a.likes || 0));
-        } else {
-          ideas.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        const visibleIdeas = ideas.filter((idea) => {
+          const searchableText = `${idea.title || ""} ${idea.description || ""} ${idea.category || ""}`.toLocaleLowerCase();
+          return (!searchTerm || searchableText.includes(searchTerm)) &&
+            (selectedCategory === "all" || idea.category === selectedCategory);
+        });
+
+        visibleIdeas.sort((a, b) => {
+          if (sortBy === "likes") return (b.likes || 0) - (a.likes || 0);
+          const time = (value) => value?.toDate?.()?.getTime?.() || new Date(value || 0).getTime();
+          return time(b.createdAt) - time(a.createdAt);
+        });
+
+        const lang = localStorage.getItem("lang") || "it";
+        const count = document.getElementById("ideasCount");
+        if (count) {
+          count.textContent = ({
+            it: visibleIdeas.length === 1 ? "1 proposta trovata" : `${visibleIdeas.length} proposte trovate`,
+            en: visibleIdeas.length === 1 ? "1 idea found" : `${visibleIdeas.length} ideas found`,
+            es: visibleIdeas.length === 1 ? "1 propuesta encontrada" : `${visibleIdeas.length} propuestas encontradas`,
+          })[lang] || `${visibleIdeas.length} proposte trovate`;
         }
 
-        ideas.forEach((idea, index) => {
-          const box = document.createElement("div");
+        if (visibleIdeas.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const title = document.createElement("strong");
+          const message = document.createElement("span");
+          title.textContent = ({it:"Nessuna idea trovata",en:"No ideas found",es:"No se encontraron ideas"})[lang] || "Nessuna idea trovata";
+          message.textContent = ({
+            it:"Prova a cambiare la ricerca o i filtri. Puoi anche essere il primo a condividere una proposta.",
+            en:"Try changing your search or filters. You can also be the first to share an idea.",
+            es:"Prueba a cambiar la búsqueda o los filtros. También puedes ser la primera persona en compartir una idea."
+          })[lang] || "Prova a cambiare la ricerca o i filtri.";
+          empty.append(title, message);
+          ideasList.appendChild(empty);
+          return;
+        }
+
+        visibleIdeas.forEach((idea) => {
+          const box = document.createElement("article");
           box.className = "idea animate-card";
 
-          box.innerHTML = `
-            <h3>${idea.title}</h3>
+          const heading = document.createElement("h3");
+          heading.textContent = idea.title || "Senza titolo";
 
-            <small class="badge">${idea.category}</small>
+          const category = document.createElement("small");
+          category.className = "badge";
+          category.textContent = idea.category || "Idea";
 
-            <p id="desc-${idea.id}" class="idea-description">
-              ${idea.description}
-            </p>
+          const description = document.createElement("p");
+          description.id = "desc-" + idea.id;
+          description.className = "idea-description";
+          description.textContent = idea.description || "";
 
-            <small onclick="toggleDescription('${idea.id}', this)"
-            style="cursor:pointer; color:#818cf8;">
-              Continua a leggere
-            </small>
+          const readMore = document.createElement("button");
+          readMore.type = "button";
+          readMore.className = "read-more";
+          readMore.textContent = "Continua a leggere";
+          readMore.addEventListener("click", () => {
+            description.classList.toggle("expanded");
+            readMore.textContent = description.classList.contains("expanded") ? "Riduci" : "Continua a leggere";
+          });
 
-            <small>📌 ${idea.category}</small>
+          const actions = document.createElement("div");
+          actions.className = "idea-actions";
 
-            <div style="display:flex; gap:8px; margin-top:10px;">
-              <button onclick="likeIdea('${idea.id}')">
-                👍 ${idea.likes || 0}
-              </button>
+          const likeButton = document.createElement("button");
+          likeButton.type = "button";
+          likeButton.textContent = `👍 ${idea.likes || 0}`;
+          likeButton.addEventListener("click", () => likeIdea(idea.id));
 
-              <button onclick="dislikeIdea('${idea.id}')">
-                👎 ${idea.dislikes || 0}
-              </button>
+          const dislikeButton = document.createElement("button");
+          dislikeButton.type = "button";
+          dislikeButton.textContent = `👎 ${idea.dislikes || 0}`;
+          dislikeButton.addEventListener("click", () => dislikeIdea(idea.id));
 
-              <button onclick="commentIdea('${idea.id}')">💬</button>
-            </div>
+          const commentButton = document.createElement("button");
+          commentButton.type = "button";
+          commentButton.textContent = "💬 Commenta";
+          commentButton.addEventListener("click", () => commentIdea(idea.id));
+          actions.append(likeButton, dislikeButton, commentButton);
 
-            <button class="analyze-btn"
-              onclick="analyzeIdea('${idea.id}', \`${idea.title} ${idea.description}\`)">
-              🧠 Analizza idea
-            </button>
+          const analyzeButton = document.createElement("button");
+          analyzeButton.type = "button";
+          analyzeButton.className = "analyze-btn";
+          analyzeButton.textContent = "🧠 Analizza idea";
+          analyzeButton.addEventListener("click", () => analyzeIdea(idea.id, `${idea.title || ""} ${idea.description || ""}`));
 
-            <p id="ai-result-${idea.id}" style="color:#a5b4fc; margin-top:6px;"></p>
+          const result = document.createElement("p");
+          result.id = "ai-result-" + idea.id;
+          result.style.color = "#a5b4fc";
+          result.style.marginTop = "6px";
 
-            <div id="comments-${idea.id}" class="comments-box"></div>
-          `;
+          const comments = document.createElement("div");
+          comments.id = "comments-" + idea.id;
+          comments.className = "comments-box";
 
+          box.append(heading, category, description, readMore, actions, analyzeButton, result, comments);
           ideasList.appendChild(box);
           loadComments(idea.id);
         });
+      }
+
+      function clearIdeaFilters() {
+        const search = document.getElementById("ideaSearch");
+        const category = document.getElementById("categoryFilter");
+        if (search) search.value = "";
+        if (category) category.value = "all";
+        renderIdeas();
       }
 
       let lastPostTime = 0;
@@ -507,6 +587,8 @@
           titlePlaceholder: "Titolo idea",
           descPlaceholder: "Descrivi la tua idea...",
           publishBtn: "🚀 Pubblica Idea",
+          searchPlaceholder: "Cerca per parola chiave…",
+          allCategories: "Tutte le categorie",
         },
 
         en: {
@@ -517,6 +599,8 @@
           titlePlaceholder: "Idea title",
           descPlaceholder: "Describe your idea...",
           publishBtn: "🚀 Publish Idea",
+          searchPlaceholder: "Search by keyword…",
+          allCategories: "All categories",
         },
 
         es: {
@@ -527,6 +611,8 @@
           titlePlaceholder: "Título de la idea",
           descPlaceholder: "Describe tu idea...",
           publishBtn: "🚀 Publicar idea",
+          searchPlaceholder: "Buscar por palabra clave…",
+          allCategories: "Todas las categorías",
         },
       };
 
@@ -671,34 +757,28 @@
           .onSnapshot((snapshot) => {
             const container = document.getElementById("comments-" + id);
             if (!container) return;
-
-            container.innerHTML = "";
+            container.replaceChildren();
 
             snapshot.forEach((doc) => {
               const comment = doc.data();
+              const item = document.createElement("div");
+              const message = document.createElement("p");
+              message.textContent = comment.text || "";
+              message.style.margin = "0 0 5px";
 
-              container.innerHTML += `
-                <div style="
-                  background: rgba(255,255,255,0.04);
-                  padding:8px;
-                  border-radius:8px;
-                  margin-top:6px;
-                  font-size:13px;
-                ">
-                  💬 ${comment.text}
-                  <br>
-                  <small>${comment.userName || "Anonimo"}</small>
+              const author = document.createElement("small");
+              author.textContent = comment.userName || "Anonimo";
+              item.append(message, author);
 
-                  ${
-                    currentUser && comment.userId === currentUser.uid
-                      ? `<button onclick="deleteComment('${id}', '${doc.id}')"
-                          class="delete-btn">
-                          🗑 Elimina
-                        </button>`
-                      : ""
-                  }
-                </div>
-              `;
+              if (currentUser && comment.userId === currentUser.uid) {
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "delete-btn";
+                deleteButton.textContent = "🗑 Elimina";
+                deleteButton.addEventListener("click", () => deleteComment(id, doc.id));
+                item.appendChild(deleteButton);
+              }
+              container.appendChild(item);
             });
           });
       }
