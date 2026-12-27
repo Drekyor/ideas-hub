@@ -142,7 +142,7 @@ test("la configurazione Cloudflare usa build e directory di output isolata", asy
   const headers = await readFile(new URL("../_headers", import.meta.url), "utf8");
 
   assert.equal(packageJson.scripts.build, "node scripts/build-static.mjs");
-  assert.match(headers, /X-Content-Type-Options:\\s*nosniff/);
-  assert.match(headers, /Referrer-Policy:\\s*strict-origin-when-cross-origin/);
-  assert.match(headers, /X-Frame-Options:\\s*DENY/);
+  assert.match(headers, /X-Content-Type-Options:\s*nosniff/);
+  assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/);
+  assert.match(headers, /X-Frame-Options:\s*DENY/);
 });
