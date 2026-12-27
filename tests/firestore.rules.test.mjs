@@ -280,6 +280,56 @@ describe("segnalazioni community", () => {
     ));
   });
 
+  it("consente la lettura delle segnalazioni soltanto ai moderatori con custom claim", async () => {
+    await seedIdea("idea-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "reports", "alice_idea_idea-1_idea-1"), {
+        targetType: "idea", ideaId: "idea-1", targetId: "idea-1",
+        reason: "spam", reporterUid: "alice", status: "pending",
+        createdAt: serverTimestamp(),
+      });
+    });
+    const ordinaryDb = testEnv.authenticatedContext("bob").firestore();
+    const moderatorDb = testEnv.authenticatedContext("mod", { moderator: true }).firestore();
+    await assertFails(getDoc(doc(ordinaryDb, "reports", "alice_idea_idea-1_idea-1")));
+    await assertSucceeds(getDoc(doc(moderatorDb, "reports", "alice_idea_idea-1_idea-1")));
+  });
+
+  it("consente ai moderatori di aggiornare soltanto stato e metadati di revisione", async () => {
+    await seedIdea("idea-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "reports", "alice_idea_idea-1_idea-1"), {
+        targetType: "idea", ideaId: "idea-1", targetId: "idea-1",
+        reason: "spam", reporterUid: "alice", status: "pending",
+        createdAt: serverTimestamp(),
+      });
+    });
+    const moderatorDb = testEnv.authenticatedContext("mod", { moderator: true }).firestore();
+    const report = doc(moderatorDb, "reports", "alice_idea_idea-1_idea-1");
+    await assertSucceeds(updateDoc(report, {
+      status: "reviewed", reviewedBy: "mod", reviewedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(report, { reason: "other" }));
+    await assertFails(updateDoc(report, {
+      status: "pending", reviewedBy: "mod", reviewedAt: serverTimestamp(),
+    }));
+  });
+
+  it("nega agli utenti normali qualsiasi modifica delle segnalazioni", async () => {
+    await seedIdea("idea-1");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "reports", "alice_idea_idea-1_idea-1"), {
+        targetType: "idea", ideaId: "idea-1", targetId: "idea-1",
+        reason: "spam", reporterUid: "alice", status: "pending",
+        createdAt: serverTimestamp(),
+      });
+    });
+    const ordinaryDb = testEnv.authenticatedContext("bob").firestore();
+    await assertFails(updateDoc(doc(ordinaryDb, "reports", "alice_idea_idea-1_idea-1"), {
+      status: "reviewed", reviewedBy: "bob", reviewedAt: serverTimestamp(),
+    }));
+  });
+
   it("rifiuta motivazioni e stati non previsti", async () => {
     const db = testEnv.authenticatedContext("alice").firestore();
     await assertFails(setDoc(
