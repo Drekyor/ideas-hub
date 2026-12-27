@@ -22,17 +22,18 @@
 - Firebase Authentication e Cloud Firestore.
 - Firebase Cloud Functions v2 per l'integrazione AI lato server.
 - Anthropic API prevista per l'AI Lab; non attivata in produzione.
-- GitHub Pages per l'hosting statico previsto.
+- Cloudflare Pages per l'hosting statico previsto (piano gratuito, sottodominio `pages.dev`).
 
 ## Anteprima locale
 
 Dalla cartella principale del repository:
 
 ```bash
-python3 -m http.server 8000
+npm run build
+python3 -m http.server 8000 --directory dist
 ```
 
-Apri `http://localhost:8000`. L'anteprima statica non sostituisce la configurazione Firebase e alcune funzioni richiedono un ambiente Firebase autorizzato.
+Apri `http://localhost:8000`. La cartella `dist/` contiene soltanto le pagine pubbliche e gli header statici; non include sorgenti backend, test o documentazione interna. L'anteprima statica non sostituisce la configurazione Firebase e alcune funzioni richiedono un dominio autorizzato.
 
 ## Test automatici
 
@@ -61,6 +62,14 @@ La suite include test delle Firestore Security Rules e controlli statici sugli s
 Consulta [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) e [AI_LAB_SETUP.md](AI_LAB_SETUP.md). Sono necessari test end-to-end, revisione delle regole, procedura per richieste privacy e cancellazione, moderazione operativa, revisione dell'informativa e test su dispositivi reali.
 
 Configurazione di account cloud, fatturazione, chiavi API e distribuzione deve essere gestita dal proprietario del progetto o da un adulto responsabile. Verifica inoltre i requisiti di età e i termini di ciascun servizio. Non inserire mai segreti nel repository o nel codice del browser.
+
+## Hosting gratuito e anteprima online
+
+La destinazione scelta per una prima anteprima senza acquistare un dominio è Cloudflare Pages, con il nome progetto preferito `ideas-hub-community` e URL previsto `https://ideas-hub-community.pages.dev`. È un sottodominio gratuito del provider, non un dominio `.com` di proprietà. Il nome è soggetto alla disponibilità effettiva quando viene creato il progetto e non è ancora stato riservato.
+
+Configurazione Cloudflare Pages: repository `Drekyor/ideas-hub`, produzione su `main`, framework `None`, comando build `npm run build`, directory output `dist`. Lasciare `main` come branch di produzione: la PR/branch `redesign/homepage-v1` deve essere mostrata soltanto tramite un deployment Preview, non pubblicata come produzione. La build copia in `dist/` soltanto `index.html`, `privacy.html`, `community.html` e `_headers`.
+
+La configurazione del progetto Cloudflare richiede un account e l'autorizzazione del titolare del repository; un adulto responsabile deve gestire l'account e approvare i termini. Non inserire token Cloudflare o altri segreti nel repository. L'anteprima non equivale al lancio: Firebase Auth richiede che il dominio preview venga autorizzato e App Check va configurato separatamente. AI Lab, autenticazione e scrittura dati non vanno considerati operativi finché non superano i test end-to-end.
 
 ## Sviluppo
 
