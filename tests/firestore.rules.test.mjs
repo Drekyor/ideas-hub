@@ -36,6 +36,7 @@ const ideaData = (overrides = {}) => ({
   dislikes: 0,
   date: "27/12/2026, 12:00:00",
   createdAt: serverTimestamp(),
+  authorUid: "alice",
   ...overrides,
 });
 
@@ -93,6 +94,14 @@ describe("lettura e pubblicazione idee", () => {
   it("consente a un utente autenticato di pubblicare un'idea valida", async () => {
     const db = testEnv.authenticatedContext("alice").firestore();
     await assertSucceeds(setDoc(doc(db, "ideas", "new-idea"), ideaData()));
+  });
+
+  it("impedisce di pubblicare idee attribuite a un altro account", async () => {
+    const db = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(
+      doc(db, "ideas", "impersonated-idea"),
+      ideaData({ authorUid: "bob" }),
+    ));
   });
 
   it("rifiuta categorie non previste e campi aggiuntivi", async () => {
