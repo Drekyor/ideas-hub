@@ -23,6 +23,10 @@
 
       * { box-sizing: border-box; }
       html { scroll-behavior: smooth; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
       body {
         margin: 0;
         min-height: 100vh;
@@ -259,6 +263,7 @@
             <a href="#discover">Esplora</a>
             <a href="#projects">I miei progetti</a>
           </nav>
+          <label class="sr-only" for="lang">Seleziona lingua</label>
           <select id="lang" onchange="changeLang()" aria-label="Seleziona lingua">
             <option value="it">🇮🇹 Italiano</option>
             <option value="en">🇬🇧 English</option>
@@ -332,7 +337,7 @@
                     <option value="attivita">Piccole attività e organizzazioni</option>
                     <option value="non-so">Non lo so ancora</option>
                   </select>
-                  <label style="display:flex;align-items:flex-start;gap:9px;font-weight:400;line-height:1.5">
+                  <label for="aiConsent" style="display:flex;align-items:flex-start;gap:9px;font-weight:400;line-height:1.5">
                     <input type="checkbox" id="aiConsent" style="width:auto;margin:3px 0 0;flex:0 0 auto" />
                     <span>Ho capito che la descrizione verrà inviata a Claude per generare l'analisi. Non inserirò nomi, contatti o dati personali.</span>
                   </label>
@@ -409,13 +414,16 @@
               <h2>Idee da cui partire.</h2>
               <p class="ideas-count" id="ideasCount" aria-live="polite">Caricamento delle idee…</p>
             </div>
+            <label class="sr-only" for="sortSelect">Ordina le idee</label>
             <select id="sortSelect" onchange="renderIdeas()" aria-label="Ordina le idee">
               <option value="likes">🔥 Più votate</option>
               <option value="date">🕒 Più recenti</option>
             </select>
           </div>
           <div class="discovery-controls">
+            <label class="sr-only" for="ideaSearch">Cerca nelle idee</label>
             <input id="ideaSearch" type="search" oninput="renderIdeas()" data-i18n-placeholder="searchPlaceholder" placeholder="Cerca per parola chiave…" aria-label="Cerca nelle idee" />
+            <label class="sr-only" for="categoryFilter">Filtra per categoria</label>
             <select id="categoryFilter" onchange="renderIdeas()" aria-label="Filtra per categoria">
               <option value="all" data-i18n="allCategories">Tutte le categorie</option>
               <option value="app">📱 App</option>
