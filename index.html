@@ -310,9 +310,13 @@
                     <option value="attivita">Piccole attività e organizzazioni</option>
                     <option value="non-so">Non lo so ancora</option>
                   </select>
-                  <button type="button" id="aiAnalyzeButton">✨ Crea una prima analisi</button>
+                  <label style="display:flex;align-items:flex-start;gap:9px;font-weight:400;line-height:1.5">
+                    <input type="checkbox" id="aiConsent" style="width:auto;margin:3px 0 0;flex:0 0 auto" />
+                    <span>Ho capito che la descrizione verrà inviata a Claude per generare l'analisi. Non inserirò nomi, contatti o dati personali.</span>
+                  </label>
+                  <button type="button" id="aiAnalyzeButton">✨ Analizza con AI</button>
                 </div>
-                <p class="ai-lab-note">Anteprima gratuita eseguita nel browser: non invia il testo a un servizio AI esterno e non salva la descrizione.</p>
+                <p class="ai-lab-note">Richiede l'accesso con Google. Limite attuale: 2 analisi al giorno per account. Il testo viene inviato al servizio AI esterno e non viene salvato da Ideas Hub.</p>
               </div>
               <div class="ai-output" id="aiOutput" aria-live="polite">
                 <div class="ai-output-empty">
@@ -394,6 +398,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
 
     <script>
       const firebaseConfig = {
@@ -407,6 +412,8 @@
 
       firebase.initializeApp(firebaseConfig);
       const db = firebase.firestore();
+      const aiFunctions = firebase.app().functions("europe-west1");
+      const analyzeProblemCallable = aiFunctions.httpsCallable("analyzeProblem");
 
       let ideas = [];
       const commentUnsubscribers = new Map();
@@ -846,9 +853,57 @@
         commentUnsubscribers.set(id, unsubscribe);
       }
 
-      function createAiLabAnalysis() {
+      function appendAiSection(output, headingText, value) {
+        const heading = document.createElement("h4");
+        heading.textContent = headingText;
+        output.appendChild(heading);
+
+        if (Array.isArray(value)) {
+          const list = document.createElement("ul");
+          value.forEach((entry) => {
+            const item = document.createElement("li");
+            item.textContent = entry;
+            list.appendChild(item);
+          });
+          output.appendChild(list);
+          return;
+        }
+
+        const paragraph = document.createElement("p");
+        paragraph.textContent = value || "Da approfondire.";
+        output.appendChild(paragraph);
+      }
+
+      function renderAiAnalysis(analysis, model) {
+        const output = document.getElementById("aiOutput");
+        output.replaceChildren();
+
+        const tag = document.createElement("span");
+        tag.className = "ai-tag";
+        tag.textContent = "ANALISI GENERATA CON CLAUDE";
+
+        const title = document.createElement("h3");
+        title.textContent = "La tua prima scheda di progetto";
+
+        output.append(tag, title);
+        appendAiSection(output, "1. Problema", analysis.problem);
+        appendAiSection(output, "2. Pubblico interessato", analysis.audience);
+        appendAiSection(output, "3. Possibile soluzione", analysis.solution);
+        appendAiSection(output, "4. Primo MVP", analysis.mvp);
+        appendAiSection(output, "5. Prossimi passi", analysis.nextSteps);
+        appendAiSection(output, "6. Rischi e aspetti da verificare", analysis.risks);
+
+        const note = document.createElement("p");
+        note.style.marginTop = "18px";
+        note.style.fontSize = "11px";
+        note.textContent = "Analisi generata da " + model + ". È una proposta iniziale, non una garanzia di fattibilità o successo.";
+        output.appendChild(note);
+      }
+
+      async function createAiLabAnalysis() {
         const input = document.getElementById("aiProblem");
         const audience = document.getElementById("aiAudience");
+        const consent = document.getElementById("aiConsent");
         const output = document.getElementById("aiOutput");
         const button = document.getElementById("aiAnalyzeButton");
         const raw = input.value.trim();
@@ -859,71 +914,40 @@
           return;
         }
 
-        const text = raw.toLocaleLowerCase();
-        const audienceLabels = {
-          studenti: "studenti e persone in formazione",
-          persone: "persone comuni",
-          professionisti: "professionisti e lavoratori",
-          attivita: "piccole attività e organizzazioni",
-          "non-so": "un pubblico da identificare",
-        };
-        const topics = [
-          { words: ["studio", "studente", "università", "universita", "scuola", "esame", "lezione", "appunti"], label: "formazione e studio", solution: "Uno spazio digitale per organizzare materiali, attività e progressi in un unico flusso." },
-          { words: ["tempo", "organizzare", "scadenza", "attività", "attivita", "agenda", "promemoria", "lavoro"], label: "organizzazione e produttività", solution: "Un assistente organizzativo che riunisce attività, priorità e promemoria, con una panoramica semplice." },
-          { words: ["negozio", "cliente", "vendita", "prenotazione", "attività commerciale", "attivita commerciale"], label: "servizi e piccole attività", solution: "Un piccolo portale per gestire richieste, informazioni e contatti dei clienti in modo più ordinato." },
-          { words: ["comunità", "comunita", "persone", "condividere", "gruppo", "quartiere"], label: "comunità e collaborazione", solution: "Una piattaforma partecipativa per raccogliere richieste, condividere risorse e coordinare iniziative." },
-          { words: ["informazione", "cercare", "trovare", "documenti", "dati", "conoscenza"], label: "ricerca e accesso alle informazioni", solution: "Un punto unico di ricerca e consultazione che organizza le informazioni e rende più semplice trovarle." },
-        ];
-        const matched = topics.find((topic) => topic.words.some((word) => text.includes(word)));
-        const theme = matched || {
-          label: "problema da esplorare",
-          solution: "Un servizio digitale semplice che aiuti il pubblico interessato a descrivere il bisogno, trovare risorse utili e seguire i progressi verso una soluzione.",
-        };
-        const audienceText = audienceLabels[audience.value] || "un pubblico da identificare";
+        if (!consent.checked) {
+          showToast("Conferma prima l'invio della descrizione al servizio AI.");
+          consent.focus();
+          return;
+        }
 
+        if (!requireUser()) return;
+
+        button.disabled = true;
+        button.textContent = "Analisi in corso…";
         output.replaceChildren();
-        const tag = document.createElement("span");
-        tag.className = "ai-tag";
-        tag.textContent = "ANTEPRIMA DI ANALISI · LOCALE";
-        const title = document.createElement("h3");
-        title.textContent = "La tua prima scheda di progetto";
-        const summaryTitle = document.createElement("h4");
-        summaryTitle.textContent = "1. Problema da chiarire";
-        const summary = document.createElement("p");
-        summary.textContent = "Hai descritto un'esigenza nell'area " + theme.label + ". Il pubblico iniziale da considerare è: " + audienceText + ".";
-        const solutionTitle = document.createElement("h4");
-        solutionTitle.textContent = "2. Possibile direzione";
-        const solution = document.createElement("p");
-        solution.textContent = theme.solution;
-        const mvpTitle = document.createElement("h4");
-        mvpTitle.textContent = "3. Primo MVP da verificare";
-        const list = document.createElement("ul");
-        [
-          "Una pagina semplice per spiegare il problema e raccogliere richieste.",
-          "Una funzione centrale che risolva il bisogno principale, senza aggiungere funzioni secondarie.",
-          "Un modo per raccogliere feedback e capire se la soluzione è davvero utile.",
-        ].forEach((item) => {
-          const li = document.createElement("li");
-          li.textContent = item;
-          list.appendChild(li);
-        });
-        const nextTitle = document.createElement("h4");
-        nextTitle.textContent = "4. Prossimi passi";
-        const next = document.createElement("ol");
-        [
-          "Parlare con alcune persone del pubblico individuato e verificare che il problema sia reale e frequente.",
-          "Confrontare le soluzioni che usano già e capire cosa manca.",
-          "Disegnare una versione minima e provarla con poche persone prima di svilupparla.",
-        ].forEach((item) => {
-          const li = document.createElement("li");
-          li.textContent = item;
-          next.appendChild(li);
-        });
-        const disclaimer = document.createElement("p");
-        disclaimer.style.marginTop = "18px";
-        disclaimer.style.fontSize = "11px";
-        disclaimer.textContent = "Nota: questa è una bozza basata su regole locali e parole chiave, non una risposta generata da un modello AI. La fattibilità e la domanda reale devono essere verificate.";
-        output.append(tag, title, summaryTitle, summary, solutionTitle, solution, mvpTitle, list, nextTitle, next, disclaimer);
+        const loading = document.createElement("div");
+        loading.className = "ai-output-empty";
+        loading.textContent = "Claude sta elaborando la tua idea…";
+        output.appendChild(loading);
+
+        try {
+          const response = await analyzeProblemCallable({
+            problem: raw,
+            audience: audience.value,
+          });
+          const data = response.data || {};
+          if (!data.analysis) throw new Error("Risposta AI non valida.");
+          renderAiAnalysis(data.analysis, data.model || "Claude");
+        } catch (error) {
+          output.replaceChildren();
+          const message = document.createElement("p");
+          message.textContent = error.message || "Non è stato possibile completare l'analisi.";
+          output.appendChild(message);
+          showToast(error.message || "Errore durante l'analisi AI.");
+        } finally {
+          button.disabled = false;
+          button.textContent = "✨ Analizza con AI";
+        }
       }
 
       document.getElementById("aiAnalyzeButton")?.addEventListener("click", createAiLabAnalysis);
