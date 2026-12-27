@@ -9,7 +9,7 @@
 - [x] Segnalazione di idee e commenti.
 - [x] Regole Firestore collegate in firebase.json.
 - [x] Suite automatica Firestore e controlli statici del sito.
-- [x] GitHub Actions completata con esito success sul commit 31511c45; la nuova suite con controlli export è in esecuzione sul commit più recente.
+- [x] GitHub Actions completata con esito `success` sul commit `99a06aff4067d065f2bff1fe5bc1032eef77d6f6` (run 52126527509), inclusi test Firestore e controlli statici dell'esportazione.
 - [x] La funzione AI richiede autenticazione e App Check lato server; il client resta bloccato finché App Check non è configurato.
 - [x] Esportazione JSON di idee attribuite all'account e progetti AI salvati.
 - [x] README con istruzioni di anteprima locale e test.
