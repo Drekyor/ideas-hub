@@ -1,0 +1,49 @@
+# Ideas Hub — checklist di rilascio
+
+> Stato al 27 dicembre 2026: non pronto per il rilascio pubblico.
+
+## Verificato nel repository
+- [x] Redesign responsive di base e sezioni principali.
+- [x] Community: pubblicazione, ricerca, filtri, ordinamento, commenti e reazioni.
+- [x] Progetti personali con regole Firestore per proprietario.
+- [x] Segnalazione di idee e commenti.
+- [x] Regole Firestore collegate in firebase.json.
+- [x] Suite automatica delle regole Firestore.
+- [x] GitHub Actions completata con esito success sul commit 6b90660.
+- [x] La funzione AI richiede autenticazione e App Check lato server.
+- [x] Nessun merge o deploy eseguito.
+
+## Da completare prima di un test di accettazione
+- [ ] Rivedere ogni regola Firestore rispetto alle operazioni effettive del client e ai dati esistenti.
+- [ ] Eseguire test end-to-end di accesso Google, pubblicazione, commenti, reazioni, segnalazioni e progetti.
+- [ ] Eseguire test manuali su browser desktop e dispositivi mobili.
+- [ ] Verificare tastiera, focus, contrasto, etichette e screen reader.
+- [ ] Verificare errori, caricamento, assenza dati e sessione scaduta.
+- [ ] Verificare compatibilità e migrazione dei documenti Firebase esistenti.
+- [ ] Definire cancellazione account e richieste privacy.
+
+## AI Lab — bloccato fino alla configurazione controllata
+- [ ] Verificare modello e prezzi correnti direttamente con Anthropic.
+- [ ] Configurare App Check e la site key reCAPTCHA Enterprise nell'ambiente corretto.
+- [ ] Configurare il secret Anthropic esclusivamente lato server.
+- [ ] Verificare piano Firebase, fatturazione, budget e avvisi con il proprietario adulto del progetto.
+- [ ] Testare la callable in staging con input innocui e casi di errore.
+- [ ] Verificare quota, cooldown, timeout e risposta del provider.
+- [ ] Approvare informativa privacy e consenso prima di inviare dati a un fornitore esterno.
+
+## Moderazione — non pronta per il pubblico
+- [ ] Approvare e pubblicare le linee guida della community.
+- [ ] Definire responsabile e procedura di revisione delle segnalazioni.
+- [ ] Implementare ruoli amministrativi verificati lato server, ad esempio custom claims assegnate da un processo protetto.
+- [ ] Implementare audit log delle azioni di moderazione e criteri di conservazione.
+- [ ] Testare che utenti ordinari non possano leggere report o eseguire azioni amministrative.
+- [ ] Definire contatto, tempi di risposta e procedura di contestazione.
+
+## Pubblicazione
+- [ ] Revisione finale del proprietario del progetto.
+- [ ] Approvazione esplicita della PR.
+- [ ] Merge autorizzato.
+- [ ] Deploy controllato dopo backup e verifica dell'ambiente.
+- [ ] Smoke test del sito pubblicato e piano di rollback.
+
+Non inserire segreti nel repository o nel frontend. Non attivare servizi a pagamento senza approvazione del proprietario adulto e senza comprendere i limiti di spesa. Gli avvisi di budget non sono un tetto rigido. Non esporre report o funzioni amministrative ai client ordinari.
