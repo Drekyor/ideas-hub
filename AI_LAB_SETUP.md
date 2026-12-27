@@ -48,3 +48,12 @@ Il costo totale dipende dal modello Anthropic effettivamente disponibile, dal nu
 - Firebase Cloud Functions: https://firebase.google.com/docs/functions
 - Firebase Cloud Functions — FAQ e costi: https://firebase.google.com/docs/functions/faq-and-troubleshooting
 - Firebase Cloud Functions — piano e deployment: https://firebase.google.com/docs/functions/get-started
+
+
+## Segnalazioni e moderazione community
+
+La UI permette agli utenti autenticati di segnalare un'idea o un commento scegliendo una categoria predefinita (spam, molestie, contenuto inappropriato, informazioni potenzialmente fuorvianti, altro). Il client crea un documento deterministico in `reports`, così lo stesso account non può inviare più segnalazioni per lo stesso contenuto.
+
+Le regole Firestore consentono soltanto la creazione autenticata, verificano che il reporter corrisponda all'UID autenticato e che lo stato iniziale sia `pending`. I client non possono leggere, modificare o cancellare segnalazioni. La revisione deve essere eseguita da una persona autorizzata nella console Firebase o tramite un futuro backend con ruoli amministrativi verificati; non esiste ancora una dashboard moderatore e non bisogna esporre i report agli utenti normali.
+
+Non inserire dati personali o dettagli sensibili nelle motivazioni: la UI raccoglie soltanto una categoria. Prima di aprire la community al pubblico, definire una policy di moderazione, un contatto per richieste di assistenza e tempi di revisione/cancellazione dei report.
