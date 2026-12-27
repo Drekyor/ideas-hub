@@ -71,6 +71,14 @@ test("il profilo mostra solo i dati dell'account autenticato e offre l'uscita", 
   assert.match(html, /action\.onclick = logout/);
 });
 
+test("la coda moderazione è nascosta e richiede un claim esplicito", () => {
+  assert.match(html, /id=["']moderationSection["'][^>]*hidden/);
+  assert.match(html, /function watchModerationQueue\(user\)/);
+  assert.match(html, /token\.claims\.moderator !== true/);
+  assert.match(html, /function updateReportStatus\(reportId, status\)/);
+  assert.match(html, /reviewedBy: currentUser\.uid/);
+});
+
 test("la navigazione resta disponibile sui piccoli schermi", () => {
   assert.match(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*flex/i);
   assert.doesNotMatch(html, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.nav-links\s*\{\s*display:\s*none/i);
