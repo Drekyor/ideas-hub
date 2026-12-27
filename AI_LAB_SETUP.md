@@ -71,3 +71,12 @@ La coda è nascosta per impostazione predefinita. Il browser richiede il custom 
 - Le segnalazioni archiviate restano conservate; non è implementata una cancellazione automatica né una procedura di ricorso.
 
 L'assegnazione del primo ruolo e la gestione delle credenziali devono essere eseguite dal proprietario adulto del progetto o da un adulto responsabile. Prima del rilascio, definire un processo di moderazione, un contatto per gli utenti e una policy di conservazione dei report.
+
+
+## Gestione delle idee personali
+
+- Le nuove idee salvano `authorUid`, verificato dalle regole Firestore rispetto all'UID autenticato.
+- Nell'area Account ogni utente può leggere le proprie idee tramite filtro `authorUid == uid`.
+- Il proprietario può modificare soltanto titolo e descrizione. Categoria, autore e contatori non sono modificabili da questa funzione.
+- La cancellazione delle idee resta disabilitata: Firestore non elimina automaticamente le sottocollezioni (commenti e reazioni). Prima di abilitarla serve una funzione backend transazionale/idempotente che gestisca anche segnalazioni e conservazione delle evidenze, con una politica approvata.
+- Le idee create prima dell'introduzione di `authorUid` non possono essere attribuite automaticamente; non effettuare migrazioni basate su supposizioni.
