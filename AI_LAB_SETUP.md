@@ -9,7 +9,7 @@ Il codice del collegamento a Claude è presente nel ramo `redesign/homepage-v1`,
 - Il browser chiama la callable Firebase `analyzeProblem`.
 - La funzione richiede un utente autenticato con Firebase Authentication.
 - La chiave Anthropic viene letta da un secret Firebase e non viene mai inviata al browser.
-- Il modello configurato è `claude-haiku-5-5`, identificatore confermato nella documentazione Anthropic aggiornata.
+- Il codice contiene attualmente l'identificatore `claude-haiku-5-5` come configurazione candidata. Va confermato nella documentazione Anthropic e provato con una chiamata di test prima del rilascio; non è stato verificato con una chiamata live.
 - La funzione valida il pubblico e la lunghezza della descrizione (25–1000 caratteri).
 - Limite applicativo: 2 richieste al giorno per UID e intervallo minimo di 30 secondi.
 - Se la chiamata al provider fallisce, la prenotazione della quota viene restituita.
@@ -30,9 +30,9 @@ Checklist obbligatoria:
 7. Testare autenticazione, quota, errori del provider, risposta JSON e layout su desktop e mobile nell'ambiente di test.
 8. Non distribuire su produzione finché revisione del codice, regole Firestore, privacy e limiti di spesa non sono stati approvati.
 
-## Prezzi indicativi del modello
+## Costi
 
-La pagina ufficiale Anthropic indica per Haiku 5.5, nella fascia standard fino a 100.000 token di input, $0,10 per milione di token in ingresso e $0,50 per milione di token in uscita. Per esempio puramente illustrativo, 1.000 token in ingresso e 750 in uscita corrispondono a circa $0,000475 di costo modello. Il consumo reale varia con testo, output, tokenizer e condizioni del servizio; non include Firebase/Google Cloud, tasse o altri costi. Verificare sempre i prezzi aggiornati prima dell'uso.
+Il costo totale dipende dal modello Anthropic effettivamente disponibile, dal numero di token, dalle condizioni del provider e dall'infrastruttura Firebase/Google Cloud. Non assumere che il limite applicativo per utente equivalga a un tetto di spesa. Verificare i prezzi e l'identificatore del modello direttamente nella documentazione e nella console ufficiali prima di abilitare l'integrazione.
 
 ## Limiti noti
 
