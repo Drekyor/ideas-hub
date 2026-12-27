@@ -354,6 +354,7 @@
       const db = firebase.firestore();
 
       let ideas = [];
+      const commentUnsubscribers = new Map();
 
       function isValidText(text) {
         const clean = text.toLowerCase().trim();
@@ -389,6 +390,9 @@
       });
 
       function renderIdeas() {
+        commentUnsubscribers.forEach((unsubscribe) => unsubscribe());
+        commentUnsubscribers.clear();
+
         const ideasList = document.getElementById("ideasList");
         ideasList.replaceChildren();
 
@@ -750,7 +754,9 @@
       }
 
       function loadComments(id) {
-        db.collection("ideas")
+        if (commentUnsubscribers.has(id)) return;
+
+        const unsubscribe = db.collection("ideas")
           .doc(id)
           .collection("comments")
           .orderBy("createdAt", "desc")
@@ -781,6 +787,8 @@
               container.appendChild(item);
             });
           });
+
+        commentUnsubscribers.set(id, unsubscribe);
       }
 
       function analyzeIdea(id, text) {
