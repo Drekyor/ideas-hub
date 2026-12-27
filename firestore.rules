@@ -139,6 +139,44 @@ service cloud.firestore {
       }
     }
 
+    // Progetti privati: ogni utente può gestire soltanto il proprio spazio.
+    match /users/{userId}/projects/{projectId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(['title', 'problem', 'audience', 'analysis', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'problem', 'audience', 'analysis', 'createdAt', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.problem is string
+        && request.resource.data.problem.size() >= 25
+        && request.resource.data.problem.size() <= 1000
+        && request.resource.data.audience in ['studenti', 'persone', 'professionisti', 'attivita', 'non-so']
+        && request.resource.data.analysis is map
+        && request.resource.data.analysis.keys().hasAll(['problem', 'audience', 'solution', 'mvp', 'nextSteps', 'risks'])
+        && request.resource.data.analysis.keys().hasOnly(['problem', 'audience', 'solution', 'mvp', 'nextSteps', 'risks'])
+        && request.resource.data.analysis.problem is string
+        && request.resource.data.analysis.audience is string
+        && request.resource.data.analysis.solution is string
+        && request.resource.data.analysis.mvp is list
+        && request.resource.data.analysis.nextSteps is list
+        && request.resource.data.analysis.risks is list
+        && request.resource.data.analysis.mvp.size() <= 5
+        && request.resource.data.analysis.nextSteps.size() <= 5
+        && request.resource.data.analysis.risks.size() <= 5
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
     // Contatori AI leggibili/scrivibili soltanto dal backend Admin SDK.
     match /aiUsage/{userId} {
       allow read, write: if false;
