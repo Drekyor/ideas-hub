@@ -46,3 +46,15 @@ test("la pagina include metadati essenziali e un link per saltare al contenuto",
   assert.match(html, /class=["']skip-link["']/i);
   assert.match(html, /:focus-visible/);
 });
+
+test("le pagine informative collegate dal footer esistono e sono chiaramente bozze", async () => {
+  const privacy = await readFile(new URL("../privacy.html", import.meta.url), "utf8");
+  const community = await readFile(new URL("../community.html", import.meta.url), "utf8");
+
+  assert.match(html, /href=["']privacy\.html["']/);
+  assert.match(html, /href=["']community\.html["']/);
+  assert.match(privacy, /Bozza — non pubblicare senza revisione/);
+  assert.match(community, /Bozza — richiede approvazione/);
+  assert.match(privacy, /\[nome e cognome o organizzazione\]/);
+  assert.match(privacy, /\[email dedicata\]|\[indirizzo email dedicato\]/);
+});
